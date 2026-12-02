@@ -1,16 +1,19 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import { getSetting, setSetting } from '@/db/repo';
+import { firstRecordedDay, getSetting, setSetting } from '@/db/repo';
+import { nextBackupReminder } from '@/domain/backupSchedule';
 
 // Lokale Erinnerungen (funktionieren auch in Expo Go, kein Server nötig):
 // – täglich zur gewählten Uhrzeit: Tagebuch ausfüllen
 // – 2 Stunden nach einer Medikamenteneinnahme: Wirkung bewerten
+// – wenn die letzte Datensicherung älter als 30 Tage ist (danach wöchentlich)
 
 export interface ReminderSettings {
   diaryEnabled: boolean;
   diaryHour: number;
   diaryMinute: number;
   effectEnabled: boolean;
+  backupEnabled: boolean;
 }
 
 export const DEFAULT_REMINDERS: ReminderSettings = {
@@ -18,15 +21,19 @@ export const DEFAULT_REMINDERS: ReminderSettings = {
   diaryHour: 20,
   diaryMinute: 0,
   effectEnabled: false,
+  backupEnabled: false,
 };
 
 const KEY = 'reminders';
 const DIARY_ID = 'diary-daily';
+const BACKUP_ID = 'backup-due';
+const BACKUP_KEY = 'backupStatus';
 const CHANNEL = 'reminders';
 const intakeId = (id: number) => `intake-${id}`;
 
-export function getReminderSettings() {
-  return getSetting<ReminderSettings>(KEY, DEFAULT_REMINDERS);
+export async function getReminderSettings(): Promise<ReminderSettings> {
+  // Ältere Versionen kannten nicht alle Schalter
+  return { ...DEFAULT_REMINDERS, ...(await getSetting<Partial<ReminderSettings>>(KEY, {})) };
 }
 
 let configured = false;
@@ -65,7 +72,7 @@ export async function ensurePermission(): Promise<boolean> {
 
 /** Speichert die Einstellungen und plant die tägliche Erinnerung neu. */
 export async function saveReminderSettings(next: ReminderSettings): Promise<ReminderSettings> {
-  if ((next.diaryEnabled || next.effectEnabled) && !(await ensurePermission())) {
+  if ((next.diaryEnabled || next.effectEnabled || next.backupEnabled) && !(await ensurePermission())) {
     throw new Error('Benachrichtigungen sind nicht erlaubt. Bitte in den Systemeinstellungen des Telefons freigeben.');
   }
   await setSetting(KEY, next);
@@ -87,7 +94,42 @@ export async function saveReminderSettings(next: ReminderSettings): Promise<Remi
     });
   }
   if (!next.effectEnabled) await cancelAllIntakeReminders();
+  await scheduleBackupReminder(next);
   return next;
+}
+
+// ---------- Datensicherung ----------
+
+export async function getLastBackupAt(): Promise<string | null> {
+  const s = await getSetting<{ lastBackupAt?: string | null }>(BACKUP_KEY, {});
+  return s.lastBackupAt ?? null;
+}
+
+/** Nach einer Sicherung (oder Wiederherstellung) merken und die Erinnerung neu planen. */
+export async function markBackupDone(at = new Date().toISOString()) {
+  await setSetting(BACKUP_KEY, { lastBackupAt: at });
+  await scheduleBackupReminder().catch(() => {});
+}
+
+/** Plant die Erinnerung an die nächste fällige Sicherung (oder entfernt sie). */
+export async function scheduleBackupReminder(settings?: ReminderSettings) {
+  const s = settings ?? (await getReminderSettings());
+  await Notifications.cancelScheduledNotificationAsync(BACKUP_ID).catch(() => {});
+  if (!s.backupEnabled) return;
+  const [last, first] = await Promise.all([getLastBackupAt(), firstRecordedDay()]);
+  const date = nextBackupReminder(last, first);
+  if (!date) return;
+  await Notifications.scheduleNotificationAsync({
+    identifier: BACKUP_ID,
+    content: {
+      title: 'Datensicherung',
+      body: last
+        ? 'Deine letzte Sicherung ist über einen Monat alt. Sichere deine Einträge, damit sie bei Verlust des Handys nicht weg sind.'
+        : 'Deine Einträge liegen nur auf diesem Handy. Erstelle eine verschlüsselte Sicherung.',
+      data: { url: '/backup' },
+    },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId: CHANNEL },
+  });
 }
 
 /** Plant die Wirkungsabfrage 2 Stunden nach der Einnahme (falls aktiviert und noch in der Zukunft). */

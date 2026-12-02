@@ -55,6 +55,11 @@ export function RemindersCard() {
         value={s.effectEnabled}
         onChange={(v) => update({ effectEnabled: v })}
       />
+      <ToggleRow
+        label="An die Datensicherung erinnern (wenn die letzte älter als 30 Tage ist)"
+        value={s.backupEnabled}
+        onChange={(v) => update({ backupEnabled: v })}
+      />
       <Muted>Erinnerungen werden nur auf diesem Gerät geplant, es wird nichts an einen Server gesendet.</Muted>
     </Card>
   );

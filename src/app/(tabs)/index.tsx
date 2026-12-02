@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { endOfDay, startOfDay } from 'date-fns';
 import {
+  firstRecordedDay,
   getDayLog,
   getLastEntry,
   getOpenEpisode,
@@ -10,9 +11,11 @@ import {
   listIntakesAwaitingEffect,
   saveEntry,
 } from '@/db/repo';
+import { backupDue } from '@/domain/backupSchedule';
 import { labelsOf, TRIGGERS } from '@/domain/labels';
 import { dayKey, formatDuration, fmt, minutesBetween } from '@/lib/dates';
 import { useLoad } from '@/lib/useLoad';
+import { getLastBackupAt } from '@/services/reminders';
 import { currentConditions, requestWeather } from '@/services/weather/weatherSync';
 import { Body, Button, Card, Muted, Screen, Section, Title } from '@/ui/components';
 import { EntryCard } from '@/ui/EntryCard';
@@ -30,14 +33,16 @@ export default function TodayScreen() {
 
   const { data, reload } = useLoad(async () => {
     const now = new Date();
-    const [open, entries, awaiting, dayLog] = await Promise.all([
+    const [open, entries, awaiting, dayLog, lastBackupAt, firstDay] = await Promise.all([
       getOpenEpisode(),
       listEntries(startOfDay(now).toISOString(), endOfDay(now).toISOString()),
       listIntakesAwaitingEffect(),
       getDayLog(dayKey(now)),
+      getLastBackupAt(),
+      firstRecordedDay(),
     ]);
     const weather = await Promise.all(entries.map((e) => getWeather('entry', String(e.id))));
-    return { open, entries, awaiting, dayLog, weather };
+    return { open, entries, awaiting, dayLog, weather, backup: backupDue(lastBackupAt, firstDay, now) };
   });
 
   useFocusEffect(
@@ -119,6 +124,19 @@ export default function TodayScreen() {
         <Card>
           <Title>Wie hat das Medikament gewirkt?</Title>
           <IntakeList intakes={data.awaiting} onChanged={reload} />
+        </Card>
+      ) : null}
+
+      {data?.backup.due && !open ? (
+        <Card>
+          <Title>Zeit für eine Datensicherung</Title>
+          <Muted>
+            {data.backup.daysSince != null
+              ? `Deine letzte Sicherung ist ${data.backup.daysSince} Tage alt.`
+              : 'Du hast noch keine Sicherung erstellt.'}{' '}
+            Deine Einträge liegen nur auf diesem Handy – bei Verlust oder Defekt wären sie sonst weg.
+          </Muted>
+          <Button title="Jetzt sichern" variant="secondary" onPress={() => router.push('/backup')} />
         </Card>
       ) : null}
 

@@ -6,7 +6,7 @@ import * as Sharing from 'expo-sharing';
 import { pbkdf2Async } from '@noble/hashes/pbkdf2.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { DATA_TABLES, getDb, SCHEMA_VERSION } from '@/db/database';
-import { getReminderSettings, saveReminderSettings } from '../reminders';
+import { getReminderSettings, markBackupDone, saveReminderSettings } from '../reminders';
 import {
   BACKUP_APP,
   BACKUP_FORMAT,
@@ -65,6 +65,7 @@ export async function createAndShareBackup(password: string): Promise<{ rows: nu
     UTI: 'public.json',
     dialogTitle: 'Datensicherung speichern',
   });
+  await markBackupDone(payload.exportedAt);
   return { rows: countRows(tables) };
 }
 
@@ -124,5 +125,7 @@ export async function restoreBackup(payload: BackupPayload): Promise<{ rows: num
   } catch {
     // Berechtigung fehlt – Einstellungen bleiben gespeichert, Erinnerung kann später aktiviert werden
   }
+  // Der Stand der Sicherung ist gesichert – als letzte Sicherung merken
+  await markBackupDone(payload.exportedAt).catch(() => {});
   return { rows: countRows(payload.tables) };
 }

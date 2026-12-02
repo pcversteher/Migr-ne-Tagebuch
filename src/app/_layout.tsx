@@ -4,7 +4,7 @@ import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
 import { getDb } from '@/db/database';
-import { configureNotifications } from '@/services/reminders';
+import { configureNotifications, scheduleBackupReminder } from '@/services/reminders';
 import { ensureDayWeather, syncPendingWeather } from '@/services/weather/weatherSync';
 import { LockGate } from '@/ui/LockGate';
 import { ThemeProvider, useAppTheme } from '@/ui/ThemeProvider';
@@ -26,6 +26,8 @@ export default function RootLayout() {
   // Antippen einer Erinnerung öffnet die passende Seite
   useEffect(() => {
     configureNotifications().catch(() => {});
+    // Fälligkeit der Datensicherung bei jedem Start neu berechnen
+    scheduleBackupReminder().catch(() => {});
     const open = (response: Notifications.NotificationResponse | null) => {
       const url = response?.notification.request.content.data?.url;
       if (typeof url === 'string') {

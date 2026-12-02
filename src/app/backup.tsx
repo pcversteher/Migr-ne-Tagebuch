@@ -3,6 +3,8 @@ import { Alert } from 'react-native';
 import { checkPassword, MIN_PASSWORD_LENGTH } from '@/services/backup/format';
 import { createAndShareBackup, decryptBackup, pickBackup, restoreBackup, type PickedBackup } from '@/services/backup/backup';
 import { fmt } from '@/lib/dates';
+import { useLoad } from '@/lib/useLoad';
+import { getLastBackupAt } from '@/services/reminders';
 import { Body, Button, Card, Field, Muted, Notice, Screen, Title } from '@/ui/components';
 import { useLockGate } from '@/ui/LockGate';
 
@@ -17,6 +19,7 @@ export default function BackupScreen() {
   const [restorePw, setRestorePw] = useState('');
   const [restoring, setRestoring] = useState(false);
   const { refresh: refreshLock } = useLockGate();
+  const { data: lastBackupAt, reload: reloadLast } = useLoad(getLastBackupAt);
 
   const create = async () => {
     const problem = checkPassword(pw, pw2);
@@ -29,6 +32,7 @@ export default function BackupScreen() {
       const r = await createAndShareBackup(pw);
       setPw('');
       setPw2('');
+      reloadLast();
       Alert.alert('Sicherung erstellt', `${r.rows} Datensätze wurden verschlüsselt gesichert.`);
     } catch (e) {
       Alert.alert('Sicherung fehlgeschlagen', errText(e));
@@ -71,6 +75,7 @@ export default function BackupScreen() {
                 await refreshLock();
                 setPicked(null);
                 setRestorePw('');
+                reloadLast();
                 Alert.alert('Wiederhergestellt', `${r.rows} Datensätze wurden eingespielt.`);
               } catch (e) {
                 Alert.alert('Wiederherstellung fehlgeschlagen', errText(e));
@@ -96,6 +101,7 @@ export default function BackupScreen() {
 
       <Card>
         <Title>Sicherung erstellen</Title>
+        <Muted>{lastBackupAt ? `Letzte Sicherung: ${fmt.dateTime(lastBackupAt)} Uhr` : 'Noch keine Sicherung erstellt.'}</Muted>
         <Field label={`Passwort (mind. ${MIN_PASSWORD_LENGTH} Zeichen)`} value={pw} onChangeText={setPw} secureTextEntry autoCapitalize="none" autoCorrect={false} textContentType="newPassword" />
         <Field label="Passwort wiederholen" value={pw2} onChangeText={setPw2} secureTextEntry autoCapitalize="none" autoCorrect={false} textContentType="newPassword" />
         <Notice>Ohne dieses Passwort lässt sich die Sicherung nicht wiederherstellen – auch nicht durch uns. Bitte gut aufbewahren.</Notice>
