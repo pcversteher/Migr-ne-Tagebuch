@@ -1,0 +1,231 @@
+import { useState } from 'react';
+import { Alert, View } from 'react-native';
+import { router } from 'expo-router';
+import { labelOf, MED_CLASSES } from '@/domain/labels';
+import { shareCsv, sharePdfReport } from '@/export/share';
+import { loadRange } from '@/export/report';
+import { fmt, formatDuration } from '@/lib/dates';
+import { num1, pct } from '@/lib/format';
+import { useLoad } from '@/lib/useLoad';
+import type { Bucket } from '@/stats/correlation';
+import { HBarList, PainPressureStrip, VBarChart } from '@/ui/Charts';
+import { Body, Button, Card, Chip, Muted, Notice, Row, Screen, Section, Stat, Title } from '@/ui/components';
+import { colors } from '@/ui/theme';
+
+const RANGES = [30, 90, 180, 365];
+
+const OVERUSE_TEXT = {
+  tenDay: 'Triptane / Ergotamine / Kombinationspräparate / Opioide',
+  fifteenDay: 'Einfache Schmerzmittel / NSAR',
+  combined: 'Verschiedene Akutmedikamente zusammen',
+} as const;
+
+const rateBars = (buckets: Bucket[]) =>
+  buckets
+    .filter((b) => b.days > 0)
+    .map((b) => ({
+      label: `${b.label} (${b.days} T.)`,
+      value: b.rate ?? 0,
+      display: pct(b.rate),
+      color: colors.primary,
+    }));
+
+export default function StatsScreen() {
+  const [range, setRange] = useState(90);
+  const [busy, setBusy] = useState<'pdf' | 'csv' | null>(null);
+  const { data } = useLoad(() => loadRange(range), [range]);
+  const s = data?.summary;
+
+  const run = async (kind: 'pdf' | 'csv') => {
+    setBusy(kind);
+    try {
+      if (kind === 'pdf') await sharePdfReport(range);
+      else await shareCsv(range);
+    } catch (e) {
+      Alert.alert('Export fehlgeschlagen', e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <Screen>
+      <Row style={{ flexWrap: 'wrap' }}>
+        {RANGES.map((r) => (
+          <Chip key={r} label={`${r} Tage`} selected={range === r} onPress={() => setRange(r)} />
+        ))}
+      </Row>
+
+      {!s ? (
+        <Muted>Wird berechnet …</Muted>
+      ) : (
+        <>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <Stat label="Kopfschmerztage" value={String(s.headacheDays)} sub={`von ${s.totalDays} Tagen`} />
+            <Stat label="Migränetage" value={String(s.migraineDays)} sub={`${s.migraineLikeDays} mit Migräne-Merkmalen`} />
+            <Stat label="Attacken" value={String(s.attacks)} />
+            <Stat label="Tage mit Akutmedikation" value={String(s.acuteMedDays)} />
+            <Stat label="Ø max. Stärke" value={num1(s.avgIntensity)} sub={`höchste: ${s.maxIntensity}`} />
+            <Stat
+              label="Ø Dauer"
+              value={s.avgDurationMin != null ? formatDuration(s.avgDurationMin) : '–'}
+              sub={s.maxDurationMin != null ? `längste: ${formatDuration(s.maxDurationMin)}` : undefined}
+            />
+            <Stat
+              label="Tage beeinträchtigt"
+              value={String(s.impairmentDays.limited + s.impairmentDays.bedridden)}
+              sub={`davon bettlägerig: ${s.impairmentDays.bedridden}`}
+            />
+            <Stat label="Stärker bei Aktivität" value={pct(s.activityWorseShare)} sub="der Attacken" />
+          </View>
+
+          {s.overuse.length ? (
+            <Notice>
+              Hinweis auf möglichen Medikamentenübergebrauch:{'\n'}
+              {s.overuse.map((w) => `• ${fmt.month(`${w.month}-01`)}: ${OVERUSE_TEXT[w.kind]} an ${w.days} Tagen (Grenze ${w.threshold})`).join('\n')}
+              {'\n'}Bitte mit deiner Ärztin / deinem Arzt besprechen. Häufige Einnahme von Akutmedikamenten kann selbst Kopfschmerzen
+              verursachen.
+            </Notice>
+          ) : null}
+
+          <Card>
+            <Title>Pro Monat</Title>
+            <VBarChart
+              items={s.months.map((m) => ({ label: fmt.month(`${m.month}-01`).slice(0, 3), value: m.headacheDays }))}
+            />
+            <Muted>Kopfschmerztage je Monat</Muted>
+            <HBarList
+              items={s.months.map((m) => ({
+                label: `${fmt.month(`${m.month}-01`)}: Akutmedikation`,
+                value: m.acuteMedDays,
+                display: `${m.acuteMedDays} Tage`,
+                color: m.acuteMedDays >= 10 ? colors.danger : colors.primary,
+              }))}
+              max={Math.max(15, ...s.months.map((m) => m.acuteMedDays))}
+            />
+          </Card>
+
+          <Card>
+            <Title>Verlauf & Luftdruck</Title>
+            <PainPressureStrip
+              days={s.days.slice(-60).map((d) => ({ date: d.date, intensity: d.maxIntensity, pressure: d.weather?.pressure ?? null }))}
+            />
+          </Card>
+
+          <Card>
+            <Title>Schmerzmerkmale (Anteil der Attacken)</Title>
+            <Section title="Schmerzart">
+              <HBarList items={s.qualities.map((r) => ({ label: r.label, value: r.share, display: pct(r.share) }))} max={1} />
+            </Section>
+            <Section title="Ort">
+              <HBarList items={s.locations.map((r) => ({ label: r.label, value: r.share, display: pct(r.share) }))} max={1} />
+            </Section>
+            <Section title="Begleiterscheinungen">
+              <HBarList items={s.accompanying.map((r) => ({ label: r.label, value: r.share, display: pct(r.share) }))} max={1} />
+            </Section>
+            {s.visualDetails.length ? (
+              <Section title="Visuelle Halluzinationen – Art">
+                <HBarList items={s.visualDetails.map((r) => ({ label: r.label, value: r.share, display: pct(r.share) }))} max={1} />
+              </Section>
+            ) : null}
+            {s.acousticDetails.length ? (
+              <Section title="Akustische Halluzinationen – Art">
+                <HBarList items={s.acousticDetails.map((r) => ({ label: r.label, value: r.share, display: pct(r.share) }))} max={1} />
+              </Section>
+            ) : null}
+            {s.aura.length ? (
+              <Section title="Aura">
+                <HBarList items={s.aura.map((r) => ({ label: r.label, value: r.share, display: pct(r.share) }))} max={1} />
+              </Section>
+            ) : null}
+          </Card>
+
+          <Card>
+            <Title>Medikamente & Wirksamkeit</Title>
+            {s.effectiveness.length === 0 ? <Muted>Keine Einnahmen im Zeitraum.</Muted> : null}
+            {s.effectiveness.map((m) => {
+              const rated = m.good + m.moderate + m.none;
+              return (
+                <View key={m.name} style={{ gap: 2 }}>
+                  <Body style={{ fontWeight: '600' }}>
+                    {m.name} · {labelOf(MED_CLASSES, m.medClass)}
+                  </Body>
+                  <Muted>
+                    {m.count}× genommen · gut {m.good} · mäßig {m.moderate} · keine {m.none}
+                    {m.unrated ? ` · ohne Angabe ${m.unrated}` : ''}
+                    {rated ? ` · Wirksamkeit ${pct(m.good / rated)}` : ''}
+                  </Muted>
+                </View>
+              );
+            })}
+          </Card>
+
+          <Card>
+            <Title>Auslöser</Title>
+            <Muted>Kopfschmerz-Rate an Tagen mit vs. ohne Auslöser (nur Tage mit ausgefülltem Tagebuch).</Muted>
+            {s.triggers.length === 0 ? <Muted>Noch keine Tagebuchdaten.</Muted> : null}
+            {s.triggers.map((t) => (
+              <View key={t.trigger} style={{ gap: 2 }}>
+                <Body style={{ fontWeight: '600' }}>
+                  {t.label} ({t.with.days} Tage)
+                </Body>
+                <Muted>
+                  mit: {pct(t.with.rate)} · ohne: {pct(t.without.rate)} · am selben/Folgetag: {pct(t.withNextDayRate)}
+                </Muted>
+              </View>
+            ))}
+          </Card>
+
+          <Card>
+            <Title>Wetter</Title>
+            {s.weather.daysWithWeather === 0 ? (
+              <Muted>Noch keine Wetterdaten. Lege in den Einstellungen deinen Ort fest.</Muted>
+            ) : (
+              <>
+                <Muted>Kopfschmerz-Rate nach Wetterlage ({s.weather.daysWithWeather} Tage mit Wetterdaten)</Muted>
+                <Section title="Luftdruckänderung in 24 h">
+                  <HBarList items={rateBars(s.weather.pressure)} max={1} />
+                </Section>
+                <Section title="Temperatursprung">
+                  <HBarList items={rateBars(s.weather.temperatureJump)} max={1} />
+                </Section>
+                {s.weather.biowetter.length ? (
+                  <Section title="DWD-Biowetter (Migräneanfälligkeit)">
+                    <HBarList items={rateBars(s.weather.biowetter)} max={1} />
+                  </Section>
+                ) : null}
+                <Section title="Wetterreiz-Index (Näherung)">
+                  <HBarList items={rateBars(s.weather.stimulus)} max={1} />
+                </Section>
+                <Muted>Zusammenhänge sind statistisch erst ab vielen Tagen aussagekräftig und kein Ursachennachweis.</Muted>
+              </>
+            )}
+          </Card>
+
+          <Card>
+            <Title>Fragebögen (MIDAS, HIT-6)</Title>
+            {data?.questionnaires.midas ? (
+              <Muted>
+                MIDAS {fmt.date(data.questionnaires.midas.completedAt)}: {data.questionnaires.midas.score} Punkte (Grad{' '}
+                {data.questionnaires.midas.grade})
+              </Muted>
+            ) : null}
+            {data?.questionnaires.hit6 ? (
+              <Muted>
+                HIT-6 {fmt.date(data.questionnaires.hit6.completedAt)}: {data.questionnaires.hit6.score} Punkte
+              </Muted>
+            ) : null}
+            <Button title="Fragebögen öffnen" variant="secondary" onPress={() => router.push('/questionnaires')} />
+          </Card>
+
+          <Card>
+            <Title>Für den Arzttermin</Title>
+            <Button title="PDF-Bericht teilen" onPress={() => run('pdf')} loading={busy === 'pdf'} />
+            <Button title="Rohdaten als CSV" variant="secondary" onPress={() => run('csv')} loading={busy === 'csv'} />
+            <Muted>Bericht und Export umfassen die letzten {range} Tage.</Muted>
+          </Card>
+        </>
+      )}
+    </Screen>
+  );
+}

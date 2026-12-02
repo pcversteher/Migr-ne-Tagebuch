@@ -1,0 +1,282 @@
+import { useEffect, useState } from 'react';
+import { Alert, View } from 'react-native';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import {
+  createEpisode,
+  deleteEntry,
+  getEntry,
+  getEpisode,
+  getLastEntry,
+  listMedications,
+  saveEntry,
+  updateEpisode,
+  type EntryInput,
+} from '@/db/repo';
+import {
+  ACCOMPANYING,
+  ACOUSTIC_HALLUCINATIONS,
+  AURA_TYPES,
+  EXTRA_SYMPTOMS,
+  HEADACHE_TYPES,
+  VISUAL_HALLUCINATIONS,
+  IMPAIRMENTS,
+  LOCATIONS,
+  OTHER_SYMPTOMS,
+  QUALITIES,
+} from '@/domain/labels';
+import type { HeadacheType, Medication } from '@/domain/types';
+import { logIntake } from '@/services/intakes';
+import { requestWeather } from '@/services/weather/weatherSync';
+import {
+  Button,
+  Card,
+  Chip,
+  Field,
+  Muted,
+  MultiChips,
+  Screen,
+  Section,
+  SingleChips,
+  ToggleRow,
+} from '@/ui/components';
+import { DateTimeField } from '@/ui/DateTimeField';
+import { IntensityPicker } from '@/ui/IntensityPicker';
+import { SubmenuSymptom } from '@/ui/SubmenuSymptom';
+
+type Params = { episodeId?: string; entryId?: string; date?: string };
+
+const emptyForm = (episodeId: number): EntryInput => ({
+  episodeId,
+  recordedAt: new Date().toISOString(),
+  intensity: -1,
+  locations: [],
+  qualities: [],
+  worseWithActivity: false,
+  nausea: false,
+  vomiting: false,
+  photophobia: false,
+  phonophobia: false,
+  osmophobia: false,
+  aura: [],
+  extraSymptoms: [],
+  visualHallucination: false,
+  visualDetails: [],
+  visualNote: '',
+  acousticHallucination: false,
+  acousticDetails: [],
+  acousticNote: '',
+  otherSymptoms: [],
+  impairment: 'none',
+  note: '',
+});
+
+function initialTime(date?: string): Date {
+  if (!date) return new Date();
+  const d = new Date(`${date}T12:00:00`);
+  return d > new Date() ? new Date() : d;
+}
+
+export default function EntryScreen() {
+  const params = useLocalSearchParams<Params>();
+  const entryId = params.entryId ? Number(params.entryId) : undefined;
+  const existingEpisodeId = params.episodeId ? Number(params.episodeId) : undefined;
+  const isNewEpisode = !entryId && !existingEpisodeId;
+
+  const [form, setForm] = useState<EntryInput>(emptyForm(existingEpisodeId ?? 0));
+  const [time, setTime] = useState<Date>(initialTime(params.date));
+  const [headacheType, setHeadacheType] = useState<HeadacheType>('unclear');
+  const [meds, setMeds] = useState<Medication[]>([]);
+  const [medSel, setMedSel] = useState<number[]>([]);
+  const [endEpisode, setEndEpisode] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const set = <K extends keyof EntryInput>(k: K, v: EntryInput[K]) => setForm((f) => ({ ...f, [k]: v }));
+
+  useEffect(() => {
+    listMedications().then(setMeds);
+    (async () => {
+      if (entryId) {
+        const e = await getEntry(entryId);
+        if (e) {
+          const { id: _id, ...rest } = e;
+          setForm(rest);
+          setTime(new Date(e.recordedAt));
+        }
+      } else if (existingEpisodeId) {
+        // Folgeeintrag: Merkmale des letzten Eintrags übernehmen, Stärke neu erfassen
+        const last = await getLastEntry(existingEpisodeId);
+        if (last) {
+          const { id: _id, ...rest } = last;
+          setForm({ ...rest, intensity: -1, note: '', recordedAt: new Date().toISOString() });
+        }
+      }
+    })();
+  }, [entryId, existingEpisodeId]);
+
+  const save = async () => {
+    if (form.intensity < 0) {
+      Alert.alert('Schmerzstärke fehlt', 'Bitte wähle eine Stärke von 0 bis 10.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const recordedAt = time.toISOString();
+      let episodeId = form.episodeId;
+      if (isNewEpisode) {
+        episodeId = await createEpisode(recordedAt, headacheType);
+      } else {
+        const ep = await getEpisode(episodeId);
+        if (ep && recordedAt < ep.startAt) await updateEpisode(episodeId, { startAt: recordedAt });
+      }
+      const id = await saveEntry({ ...form, episodeId, recordedAt }, entryId);
+      for (const medId of medSel) {
+        const m = meds.find((x) => x.id === medId);
+        await logIntake(
+          { episodeId, medicationId: medId, takenAt: recordedAt, dose: m?.defaultDose ?? '', effect: null },
+          m?.name ?? 'Medikament',
+        );
+      }
+      if (endEpisode) await updateEpisode(episodeId, { endAt: recordedAt });
+      requestWeather('entry', String(id), recordedAt).catch(() => {});
+      if (isNewEpisode) {
+        router.replace({ pathname: '/episode/[id]', params: { id: String(episodeId) } });
+      } else {
+        router.back();
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = () =>
+    entryId &&
+    Alert.alert('Eintrag löschen?', 'Der Verlaufseintrag wird entfernt.', [
+      { text: 'Abbrechen', style: 'cancel' },
+      {
+        text: 'Löschen',
+        style: 'destructive',
+        onPress: async () => {
+          await deleteEntry(entryId);
+          router.back();
+        },
+      },
+    ]);
+
+  return (
+    <Screen>
+      <Stack.Screen
+        options={{ title: entryId ? 'Eintrag bearbeiten' : isNewEpisode ? 'Neue Attacke' : 'Verlaufseintrag' }}
+      />
+
+      <Card>
+        <Section title="Wie stark ist der Schmerz?">
+          <IntensityPicker value={form.intensity < 0 ? null : form.intensity} onChange={(v) => set('intensity', v)} />
+        </Section>
+        <DateTimeField label="Zeitpunkt" value={time} onChange={setTime} />
+        {isNewEpisode ? (
+          <Section title="Art des Kopfschmerzes" hint="Wenn du unsicher bist: „Unklar“. Du kannst das später ändern.">
+            <SingleChips options={HEADACHE_TYPES} value={headacheType} onChange={setHeadacheType} />
+          </Section>
+        ) : null}
+      </Card>
+
+      <Card>
+        <Section title="Wo?">
+          <MultiChips options={LOCATIONS} value={form.locations} onChange={(v) => set('locations', v)} />
+        </Section>
+        <Section title="Schmerzart">
+          <MultiChips options={QUALITIES} value={form.qualities} onChange={(v) => set('qualities', v)} />
+        </Section>
+        <ToggleRow
+          label="Stärker bei körperlicher Aktivität (z. B. Treppensteigen, Bücken)"
+          value={form.worseWithActivity}
+          onChange={(v) => set('worseWithActivity', v)}
+        />
+      </Card>
+
+      <Card>
+        <Section title="Begleiterscheinungen">
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {ACCOMPANYING.map((a) => (
+              <Chip key={a.key} label={a.label} selected={form[a.key]} onPress={() => set(a.key, !form[a.key])} />
+            ))}
+          </View>
+          <MultiChips options={EXTRA_SYMPTOMS} value={form.extraSymptoms} onChange={(v) => set('extraSymptoms', v)} />
+          {form.extraSymptoms.includes('aiws') ? (
+            <Muted>AIWS: veränderte Wahrnehmung von Größe, Form oder Entfernung des eigenen Körpers oder der Umgebung.</Muted>
+          ) : null}
+          {form.extraSymptoms.includes('allodynia') ? (
+            <Muted>Allodynie: normale Berührung (z. B. Haare kämmen, Brille, Kissen) wird als schmerzhaft empfunden.</Muted>
+          ) : null}
+          <SubmenuSymptom
+            label="Visuelle Halluzinationen"
+            hint="Was hast du gesehen?"
+            active={form.visualHallucination}
+            onToggle={(v) => set('visualHallucination', v)}
+            options={VISUAL_HALLUCINATIONS}
+            details={form.visualDetails}
+            onDetails={(v) => set('visualDetails', v)}
+            note={form.visualNote}
+            onNote={(v) => set('visualNote', v)}
+          />
+          <SubmenuSymptom
+            label="Akustische Halluzinationen"
+            hint="Was hast du gehört?"
+            active={form.acousticHallucination}
+            onToggle={(v) => set('acousticHallucination', v)}
+            options={ACOUSTIC_HALLUCINATIONS}
+            details={form.acousticDetails}
+            onDetails={(v) => set('acousticDetails', v)}
+            note={form.acousticNote}
+            onNote={(v) => set('acousticNote', v)}
+          />
+        </Section>
+        <Section title="Aura" hint="Neurologische Symptome vor oder während des Kopfschmerzes">
+          <MultiChips options={AURA_TYPES} value={form.aura} onChange={(v) => set('aura', v)} />
+        </Section>
+        <Section title="Weitere Symptome">
+          <MultiChips options={OTHER_SYMPTOMS} value={form.otherSymptoms} onChange={(v) => set('otherSymptoms', v)} />
+        </Section>
+        <Section title="Beeinträchtigung im Alltag">
+          <SingleChips options={IMPAIRMENTS} value={form.impairment} onChange={(v) => set('impairment', v)} />
+        </Section>
+      </Card>
+
+      {!entryId ? (
+        <Card>
+          <Section title="Akutmedikament jetzt genommen?" hint="Die Wirkung fragt die App nach 2 Stunden ab.">
+            {meds.length ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {meds.map((m) => (
+                  <Chip
+                    key={m.id}
+                    label={`${m.name}${m.defaultDose ? ` ${m.defaultDose}` : ''}`}
+                    selected={medSel.includes(m.id)}
+                    onPress={() =>
+                      setMedSel((s) => (s.includes(m.id) ? s.filter((x) => x !== m.id) : [...s, m.id]))
+                    }
+                  />
+                ))}
+              </View>
+            ) : (
+              <Button title="Medikamente anlegen" variant="secondary" onPress={() => router.push('/medications')} />
+            )}
+          </Section>
+        </Card>
+      ) : null}
+
+      <Card>
+        <Field label="Notiz" value={form.note} onChangeText={(v) => set('note', v)} placeholder="optional" multiline />
+        {!entryId && !isNewEpisode ? (
+          <ToggleRow label="Attacke mit diesem Eintrag beenden" value={endEpisode} onChange={setEndEpisode} />
+        ) : null}
+        {!entryId && !isNewEpisode && form.intensity === 0 && !endEpisode ? (
+          <Muted>Tipp: Bei Stärke 0 kannst du die Attacke direkt beenden.</Muted>
+        ) : null}
+      </Card>
+
+      <Button title="Speichern" onPress={save} loading={saving} />
+      {entryId ? <Button title="Eintrag löschen" variant="ghost" onPress={remove} /> : null}
+    </Screen>
+  );
+}

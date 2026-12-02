@@ -1,0 +1,162 @@
+import { useState } from 'react';
+import { Alert, View } from 'react-native';
+import { router } from 'expo-router';
+import { deleteAllData } from '@/db/repo';
+import { seedDemoData } from '@/db/seed';
+import { shareCsv } from '@/export/share';
+import { useLoad } from '@/lib/useLoad';
+import { getHomeLocation, locateViaGps, saveHomeLocation, setDwdZone } from '@/services/location';
+import { DWD_ZONES, SPLIT_STATES } from '@/services/weather/dwdBiowetter';
+import { searchPlaces, type Place } from '@/services/weather/openMeteo';
+import { ensureDayWeather } from '@/services/weather/weatherSync';
+import { Body, Button, Card, Chip, Field, Muted, Notice, Screen, Section, Title } from '@/ui/components';
+import { RemindersCard } from '@/ui/RemindersCard';
+
+export default function SettingsScreen() {
+  const { data: loc, reload } = useLoad(getHomeLocation);
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<Place[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const wrap = async (key: string, fn: () => Promise<unknown>) => {
+    setBusy(key);
+    try {
+      await fn();
+    } catch (e) {
+      Alert.alert('Fehler', e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const afterLocationChange = async () => {
+    setResults([]);
+    setQuery('');
+    await reload();
+    ensureDayWeather().catch(() => {});
+  };
+
+  return (
+    <Screen>
+      <Card>
+        <Title>Ort für Wetter & Biowetter</Title>
+        {loc ? (
+          <Body>
+            {loc.name}
+            {loc.admin1 ? ` (${loc.admin1})` : ''}
+          </Body>
+        ) : (
+          <Muted>Noch kein Ort festgelegt.</Muted>
+        )}
+        <Button
+          title="Ungefähren Standort per GPS ermitteln"
+          variant="secondary"
+          loading={busy === 'gps'}
+          onPress={() => wrap('gps', async () => {
+            await locateViaGps();
+            await afterLocationChange();
+          })}
+        />
+        <Field label="Oder Ort suchen" value={query} onChangeText={setQuery} placeholder="z. B. Kiel oder 24103" returnKeyType="search"
+          onSubmitEditing={() => query.trim() && wrap('search', async () => setResults(await searchPlaces(query.trim())))} />
+        <Button
+          title="Suchen"
+          variant="ghost"
+          disabled={!query.trim()}
+          loading={busy === 'search'}
+          onPress={() => wrap('search', async () => setResults(await searchPlaces(query.trim())))}
+        />
+        {results.map((p) => (
+          <Button
+            key={`${p.lat},${p.lon}`}
+            title={`${p.name}${p.admin1 ? `, ${p.admin1}` : ''}`}
+            variant="secondary"
+            onPress={() => wrap('save', async () => {
+              await saveHomeLocation(p);
+              await afterLocationChange();
+            })}
+          />
+        ))}
+        <Muted>Gespeichert wird nur ein auf ca. 1 km gerundeter Ort. Er wird ausschließlich für den Wetterabruf an Open-Meteo gesendet.</Muted>
+      </Card>
+
+      {loc ? (
+        <Card>
+          <Section
+            title="DWD-Biowetter-Region"
+            hint={
+              loc.admin1 && SPLIT_STATES.some((s) => loc.admin1?.includes(s))
+                ? `${loc.admin1} ist auf mehrere Regionen aufgeteilt – bitte prüfen.`
+                : 'Für die Migräneanfälligkeit laut Deutschem Wetterdienst.'
+            }
+          >
+            <View style={{ gap: 8 }}>
+              {DWD_ZONES.map((z) => (
+                <Chip
+                  key={z.id}
+                  label={z.name}
+                  selected={loc.dwdZone === z.id}
+                  onPress={async () => {
+                    await setDwdZone(z.id);
+                    reload();
+                  }}
+                />
+              ))}
+            </View>
+          </Section>
+        </Card>
+      ) : null}
+
+      <RemindersCard />
+
+      <Card>
+        <Title>Medikamente</Title>
+        <Button title="Medikamente verwalten" variant="secondary" onPress={() => router.push('/medications')} />
+      </Card>
+
+      <Card>
+        <Title>Daten</Title>
+        <Button title="Datensicherung (verschlüsselt)" onPress={() => router.push('/backup')} />
+        <Button title="Alle Daten (1 Jahr) als CSV exportieren" variant="secondary" loading={busy === 'csv'} onPress={() => wrap('csv', () => shareCsv(365))} />
+        {__DEV__ ? (
+          <Button
+            title="Testdaten für 90 Tage laden"
+            variant="secondary"
+            loading={busy === 'seed'}
+            onPress={() => wrap('seed', async () => {
+              await seedDemoData(90);
+              Alert.alert('Fertig', 'Testdaten wurden angelegt.');
+            })}
+          />
+        ) : null}
+        <Button
+          title="Alle Daten löschen"
+          variant="danger"
+          onPress={() =>
+            Alert.alert('Alle Daten löschen?', 'Alle Einträge, Medikamente, Tagebuch- und Wetterdaten werden endgültig gelöscht. Das kann nicht rückgängig gemacht werden.', [
+              { text: 'Abbrechen', style: 'cancel' },
+              {
+                text: 'Endgültig löschen',
+                style: 'destructive',
+                onPress: () => wrap('delete', async () => {
+                  await deleteAllData();
+                  Alert.alert('Gelöscht', 'Alle Daten wurden entfernt.');
+                }),
+              },
+            ])
+          }
+        />
+      </Card>
+
+      <Notice tone="info">
+        Datenschutz: Alle Gesundheitsdaten bleiben ausschließlich auf diesem Gerät. Es gibt kein Konto und keinen Server. Für das Wetter
+        wird nur der gerundete Ort an Open-Meteo bzw. das Biowetter beim Deutschen Wetterdienst abgefragt.
+      </Notice>
+      <Notice>
+        Diese App dient der Dokumentation. Auswertungen und Hinweise (z. B. Migräne-Merkmale, Medikamentenübergebrauch) ersetzen keine
+        ärztliche Diagnose oder Beratung. Bei ungewohnt starken, neuartigen Kopfschmerzen oder neurologischen Ausfällen sofort ärztliche
+        Hilfe holen (Notruf 112).
+      </Notice>
+    </Screen>
+  );
+}

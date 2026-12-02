@@ -1,0 +1,53 @@
+import { StyleSheet, Text, View } from 'react-native';
+import type { WeatherSnapshot } from '@/domain/types';
+import { BIO_LEVEL_LABEL } from '@/services/weather/dwdBiowetter';
+import { STIMULUS_LABEL } from '@/services/weather/weatherIndex';
+import { colors } from './theme';
+
+const signed = (v: number | null, unit: string) => (v == null ? '–' : `${v > 0 ? '+' : ''}${v.toFixed(1)} ${unit}`);
+
+export interface WeatherValues {
+  temperature: number | null;
+  humidity?: number | null;
+  pressure: number | null;
+  pressureDelta24h: number | null;
+  temperatureDelta24h?: number | null;
+  bioLevel?: number | null;
+  bioText?: string | null;
+  stimulusIndex?: number | null;
+}
+
+/** Kompakte Wetterzeile für Einträge und Tage. */
+export function WeatherLine({ snapshot }: { snapshot: WeatherSnapshot | null }) {
+  if (!snapshot) return null;
+  if (snapshot.status === 'pending') return <Text style={styles.muted}>Wetter wird geladen …</Text>;
+  if (snapshot.status === 'failed') return <Text style={styles.muted}>Wetter nicht verfügbar</Text>;
+  return <WeatherSummary w={snapshot} compact />;
+}
+
+export function WeatherSummary({ w, compact }: { w: WeatherValues; compact?: boolean }) {
+  const parts = [
+    w.temperature != null ? `${w.temperature.toFixed(0)} °C` : null,
+    w.pressure != null ? `${w.pressure.toFixed(0)} hPa (${signed(w.pressureDelta24h, 'hPa/24 h')})` : null,
+    !compact && w.humidity != null ? `${w.humidity.toFixed(0)} % Feuchte` : null,
+  ].filter(Boolean);
+  const bio =
+    w.bioLevel != null
+      ? `Biowetter Migräne: ${w.bioText ?? BIO_LEVEL_LABEL[String(w.bioLevel)]}`
+      : w.stimulusIndex != null
+        ? `Wetterreiz (Näherung): ${STIMULUS_LABEL[w.stimulusIndex]}`
+        : null;
+  return (
+    <View style={{ gap: 2 }}>
+      <Text style={compact ? styles.muted : styles.body}>☁︎ {parts.join(' · ') || 'keine Daten'}</Text>
+      {bio ? (
+        <Text style={[compact ? styles.muted : styles.body, (w.bioLevel ?? 0) >= 2 && { color: colors.danger }]}>{bio}</Text>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  muted: { fontSize: 13, color: colors.muted },
+  body: { fontSize: 15, color: colors.text },
+});

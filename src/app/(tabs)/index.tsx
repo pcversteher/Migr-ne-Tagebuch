@@ -1,0 +1,191 @@
+import { useCallback, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { endOfDay, startOfDay } from 'date-fns';
+import {
+  getDayLog,
+  getLastEntry,
+  getOpenEpisode,
+  getWeather,
+  listEntries,
+  listIntakesAwaitingEffect,
+  saveEntry,
+} from '@/db/repo';
+import { labelsOf, TRIGGERS } from '@/domain/labels';
+import { dayKey, formatDuration, fmt, minutesBetween } from '@/lib/dates';
+import { useLoad } from '@/lib/useLoad';
+import { currentConditions, requestWeather } from '@/services/weather/weatherSync';
+import { Body, Button, Card, Muted, Screen, Section, Title } from '@/ui/components';
+import { EntryCard } from '@/ui/EntryCard';
+import { IntakeList } from '@/ui/IntakeList';
+import { IntensityPicker } from '@/ui/IntensityPicker';
+import { WeatherSummary } from '@/ui/WeatherInfo';
+
+type Conditions = Awaited<ReturnType<typeof currentConditions>>;
+
+export default function TodayScreen() {
+  const today = dayKey(new Date());
+  const [quick, setQuick] = useState<number | null>(null);
+  const [savingQuick, setSavingQuick] = useState(false);
+  const [conditions, setConditions] = useState<Conditions | 'error' | undefined>(undefined);
+
+  const { data, reload } = useLoad(async () => {
+    const now = new Date();
+    const [open, entries, awaiting, dayLog] = await Promise.all([
+      getOpenEpisode(),
+      listEntries(startOfDay(now).toISOString(), endOfDay(now).toISOString()),
+      listIntakesAwaitingEffect(),
+      getDayLog(dayKey(now)),
+    ]);
+    const weather = await Promise.all(entries.map((e) => getWeather('entry', String(e.id))));
+    return { open, entries, awaiting, dayLog, weather };
+  });
+
+  useFocusEffect(
+    useCallback(() => {
+      currentConditions()
+        .then(setConditions)
+        .catch(() => setConditions('error'));
+    }, []),
+  );
+
+  // Schnellerfassung: übernimmt die Merkmale des letzten Eintrags, nur die Stärke ist neu.
+  const saveQuick = async () => {
+    if (!data?.open || quick == null) return;
+    setSavingQuick(true);
+    const last = await getLastEntry(data.open.id);
+    const recordedAt = new Date().toISOString();
+    const base = last
+      ? (({ id: _id, ...rest }) => rest)(last)
+      : {
+          episodeId: data.open.id,
+          locations: [],
+          qualities: [],
+          worseWithActivity: false,
+          nausea: false,
+          vomiting: false,
+          photophobia: false,
+          phonophobia: false,
+          osmophobia: false,
+          aura: [],
+          extraSymptoms: [],
+          visualHallucination: false,
+          visualDetails: [],
+          visualNote: '',
+          acousticHallucination: false,
+          acousticDetails: [],
+          acousticNote: '',
+          otherSymptoms: [],
+          impairment: 'none' as const,
+        };
+    const id = await saveEntry({ ...base, recordedAt, intensity: quick, note: '' });
+    requestWeather('entry', String(id), recordedAt).catch(() => {});
+    setQuick(null);
+    setSavingQuick(false);
+    reload();
+  };
+
+  const open = data?.open ?? null;
+
+  return (
+    <Screen>
+      {open ? (
+        <Card>
+          <Title>Attacke läuft seit {formatDuration(minutesBetween(open.startAt, new Date().toISOString()))}</Title>
+          <Muted>Beginn {fmt.dateTime(open.startAt)} Uhr</Muted>
+          <Section title="Wie stark ist der Schmerz jetzt?">
+            <IntensityPicker value={quick} onChange={setQuick} />
+          </Section>
+          <Button title="Stärke speichern" disabled={quick == null} loading={savingQuick} onPress={saveQuick} />
+          <Button
+            title="Ausführlicher Eintrag / Medikament"
+            variant="secondary"
+            onPress={() => router.push({ pathname: '/entry', params: { episodeId: String(open.id) } })}
+          />
+          <Button
+            title="Zur Attacke (beenden, Verlauf)"
+            variant="ghost"
+            onPress={() => router.push({ pathname: '/episode/[id]', params: { id: String(open.id) } })}
+          />
+        </Card>
+      ) : (
+        <Card>
+          <Title>Wie geht es dir?</Title>
+          <Button title="Kopfschmerz eintragen" onPress={() => router.push('/entry')} />
+          <Muted>Du kannst über den Tag beliebig viele Verlaufseinträge hinzufügen.</Muted>
+        </Card>
+      )}
+
+      {data && data.awaiting.length > 0 ? (
+        <Card>
+          <Title>Wie hat das Medikament gewirkt?</Title>
+          <IntakeList intakes={data.awaiting} onChanged={reload} />
+        </Card>
+      ) : null}
+
+      <Card>
+        <Title>Heute</Title>
+        {data && data.entries.length > 0 ? (
+          data.entries.map((e, i) => (
+            <EntryCard
+              key={e.id}
+              entry={e}
+              weather={data.weather[i]}
+              onPress={() => router.push({ pathname: '/episode/[id]', params: { id: String(e.episodeId) } })}
+            />
+          ))
+        ) : (
+          <Muted>Heute noch keine Kopfschmerz-Einträge.</Muted>
+        )}
+      </Card>
+
+      <Card>
+        <Title>Tagebuch</Title>
+        {data?.dayLog ? (
+          <Body>
+            {data.dayLog.triggers.length ? labelsOf(TRIGGERS, data.dayLog.triggers) : 'Keine Auslöser notiert'}
+            {data.dayLog.menstruation ? ' · Menstruation' : ''}
+            {data.dayLog.sleepHours != null ? ` · ${data.dayLog.sleepHours} h Schlaf` : ''}
+          </Body>
+        ) : (
+          <Muted>Schlaf, Stress, mögliche Auslöser und Zyklus helfen bei der Auswertung.</Muted>
+        )}
+        <Button
+          title={data?.dayLog ? 'Tagebuch bearbeiten' : 'Tagebuch ausfüllen'}
+          variant="secondary"
+          onPress={() => router.push({ pathname: '/day/[date]', params: { date: today } })}
+        />
+      </Card>
+
+      <Card>
+        <Title>Wetter & Biowetter</Title>
+        {conditions === undefined ? (
+          <Muted>Wird geladen …</Muted>
+        ) : conditions === 'error' ? (
+          <Muted>Wetter konnte nicht geladen werden (offline?).</Muted>
+        ) : conditions === null ? (
+          <>
+            <Muted>Lege deinen Ort fest, damit Wetter und Biowetter automatisch zu jedem Eintrag gespeichert werden.</Muted>
+            <Button title="Ort festlegen" variant="secondary" onPress={() => router.push('/settings')} />
+          </>
+        ) : (
+          <>
+            <Muted>{conditions.location.name}</Muted>
+            {conditions.weather ? (
+              <WeatherSummary
+                w={{
+                  ...conditions.weather,
+                  bioLevel: conditions.bio?.level ?? null,
+                  bioText: conditions.bio?.text ?? null,
+                  stimulusIndex: conditions.stimulus,
+                }}
+              />
+            ) : (
+              <Muted>Keine aktuellen Wetterdaten.</Muted>
+            )}
+            {!conditions.location.dwdZone ? <Muted>Für Biowetter bitte in den Einstellungen die DWD-Region wählen.</Muted> : null}
+          </>
+        )}
+      </Card>
+    </Screen>
+  );
+}
