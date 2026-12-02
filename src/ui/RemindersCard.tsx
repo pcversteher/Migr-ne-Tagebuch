@@ -6,10 +6,12 @@ import {
   saveReminderSettings,
   type ReminderSettings,
 } from '@/services/reminders';
-import { Card, Chip, Muted, Section, Title, ToggleRow } from './components';
+import { checkWeatherWarning, syncWeatherTask } from '@/services/weatherWarning';
+import { Card, Chip, Muted, Section, SingleChips, Title, ToggleRow } from './components';
 
 const HOURS = [7, 8, 12, 18, 19, 20, 21, 22];
 const MINUTES = [0, 15, 30, 45];
+const WEATHER_HOURS = [17, 18, 19, 20, 21];
 const pad = (n: number) => String(n).padStart(2, '0');
 
 export function RemindersCard() {
@@ -24,6 +26,10 @@ export function RemindersCard() {
     setS(next);
     try {
       await saveReminderSettings(next);
+      if ('weatherEnabled' in patch || 'weatherHour' in patch || 'weatherThreshold' in patch) {
+        await syncWeatherTask(next.weatherEnabled);
+        checkWeatherWarning().catch(() => {});
+      }
     } catch (e) {
       setS(s); // zurücksetzen, z. B. wenn die Berechtigung verweigert wurde
       Alert.alert('Erinnerung nicht möglich', e instanceof Error ? e.message : String(e));
@@ -55,6 +61,33 @@ export function RemindersCard() {
         value={s.effectEnabled}
         onChange={(v) => update({ effectEnabled: v })}
       />
+      <ToggleRow
+        label="Am Vorabend vor Wetterreiz warnen (Luftdruck, Temperatur, Wind, DWD-Biowetter)"
+        value={s.weatherEnabled}
+        onChange={(v) => update({ weatherEnabled: v })}
+      />
+      {s.weatherEnabled ? (
+        <>
+          <Section title={`Uhrzeit: ${pad(s.weatherHour)}:00 Uhr`}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {WEATHER_HOURS.map((h) => (
+                <Chip key={h} label={`${pad(h)} h`} selected={s.weatherHour === h} onPress={() => update({ weatherHour: h })} />
+              ))}
+            </View>
+          </Section>
+          <Section title="Warnen bei">
+            <SingleChips
+              options={[
+                { value: 'high', label: 'starkem Reiz' },
+                { value: 'moderate', label: 'schon bei leichtem Reiz' },
+              ]}
+              value={s.weatherThreshold}
+              onChange={(v) => update({ weatherThreshold: v })}
+            />
+          </Section>
+          <Muted>Braucht einen festgelegten Ort. Die Vorhersage wird beim Öffnen der App und im Hintergrund geprüft.</Muted>
+        </>
+      ) : null}
       <ToggleRow
         label="An die Datensicherung erinnern (wenn die letzte älter als 30 Tage ist)"
         value={s.backupEnabled}

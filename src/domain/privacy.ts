@@ -60,7 +60,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
   {
     title: 'Wetter und Biowetter',
     body: [
-      'Wenn du einen Heimatort festlegst, ruft die App beim Anlegen von Einträgen und einmal täglich Wetterdaten ab. Ohne Heimatort finden keine Wetterabfragen statt.',
+      'Wenn du einen Heimatort festlegst, ruft die App beim Anlegen von Einträgen und einmal täglich Wetterdaten ab. Hast du die Wetter-Vorwarnung eingeschaltet, lädt sie zusätzlich die Vorhersage für den Folgetag – beim Öffnen der App und, soweit das Betriebssystem es zulässt, etwa stündlich im Hintergrund. Ohne Heimatort finden keine Wetterabfragen statt.',
       [
         'Open-Meteo (open-meteo.com): Übertragen werden die auf zwei Nachkommastellen gerundeten Koordinaten deines Heimatorts (Genauigkeit etwa 1 km) und der gewünschte Zeitraum. Bei der Ortssuche wird dein Suchbegriff an den Ortssuchdienst von Open-Meteo übertragen.',
         'Deutscher Wetterdienst (opendata.dwd.de): Die App lädt die bundesweite Biowetter-Vorhersage als Gesamtdatei. Dabei werden weder dein Ort noch sonstige Angaben übertragen; deine Region wird erst auf dem Gerät ausgewählt.',

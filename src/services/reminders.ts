@@ -14,6 +14,11 @@ export interface ReminderSettings {
   diaryMinute: number;
   effectEnabled: boolean;
   backupEnabled: boolean;
+  /** Vorwarnung am Vorabend bei Wetterreiz */
+  weatherEnabled: boolean;
+  weatherHour: number;
+  /** Ab welcher Stufe gewarnt wird */
+  weatherThreshold: 'moderate' | 'high';
 }
 
 export const DEFAULT_REMINDERS: ReminderSettings = {
@@ -22,6 +27,9 @@ export const DEFAULT_REMINDERS: ReminderSettings = {
   diaryMinute: 0,
   effectEnabled: false,
   backupEnabled: false,
+  weatherEnabled: false,
+  weatherHour: 19,
+  weatherThreshold: 'high',
 };
 
 const KEY = 'reminders';
@@ -29,6 +37,7 @@ const DIARY_ID = 'diary-daily';
 const BACKUP_ID = 'backup-due';
 const BACKUP_KEY = 'backupStatus';
 const CHANNEL = 'reminders';
+export const REMINDER_CHANNEL = CHANNEL;
 const intakeId = (id: number) => `intake-${id}`;
 
 export async function getReminderSettings(): Promise<ReminderSettings> {
@@ -72,7 +81,7 @@ export async function ensurePermission(): Promise<boolean> {
 
 /** Speichert die Einstellungen und plant die tägliche Erinnerung neu. */
 export async function saveReminderSettings(next: ReminderSettings): Promise<ReminderSettings> {
-  if ((next.diaryEnabled || next.effectEnabled || next.backupEnabled) && !(await ensurePermission())) {
+  if ((next.diaryEnabled || next.effectEnabled || next.backupEnabled || next.weatherEnabled) && !(await ensurePermission())) {
     throw new Error('Benachrichtigungen sind nicht erlaubt. Bitte in den Systemeinstellungen des Telefons freigeben.');
   }
   await setSetting(KEY, next);

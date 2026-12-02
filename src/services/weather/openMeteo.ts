@@ -59,11 +59,15 @@ export function extractAt(data: HourlyResponse, at: Date): WeatherAtTime | null 
   };
 }
 
-export async function fetchWeatherAt(lat: number, lon: number, at: Date): Promise<WeatherAtTime | null> {
+/** Stündliche Werte für den Vortag und den Tag von `at` (auch für Vorhersagetage). */
+export async function fetchHourly(lat: number, lon: number, at: Date): Promise<HourlyResponse> {
   const res = await fetch(buildUrl(lat, lon, at));
   if (!res.ok) throw new Error(`Open-Meteo HTTP ${res.status}`);
-  const data = (await res.json()) as HourlyResponse;
-  return extractAt(data, at);
+  return (await res.json()) as HourlyResponse;
+}
+
+export async function fetchWeatherAt(lat: number, lon: number, at: Date): Promise<WeatherAtTime | null> {
+  return extractAt(await fetchHourly(lat, lon, at), at);
 }
 
 export interface Place {

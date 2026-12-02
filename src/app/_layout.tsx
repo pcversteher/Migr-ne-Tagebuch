@@ -4,7 +4,8 @@ import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
 import { getDb } from '@/db/database';
-import { configureNotifications, scheduleBackupReminder } from '@/services/reminders';
+import { configureNotifications, getReminderSettings, scheduleBackupReminder } from '@/services/reminders';
+import { checkWeatherWarning, syncWeatherTask } from '@/services/weatherWarning';
 import { ensureDayWeather, syncPendingWeather } from '@/services/weather/weatherSync';
 import { LockGate } from '@/ui/LockGate';
 import { ThemeProvider, useAppTheme } from '@/ui/ThemeProvider';
@@ -15,6 +16,13 @@ export default function RootLayout() {
       getDb()
         .then(() => ensureDayWeather())
         .then(() => syncPendingWeather())
+        .catch(() => {});
+      // Wetter-Vorwarnung für morgen prüfen (ergänzt die Hintergrundprüfung)
+      getReminderSettings()
+        .then(async (s) => {
+          await syncWeatherTask(s.weatherEnabled);
+          await checkWeatherWarning();
+        })
         .catch(() => {});
     };
     kick();
