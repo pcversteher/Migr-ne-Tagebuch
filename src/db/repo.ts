@@ -70,6 +70,7 @@ const toMedication = (r: Row): Medication => ({
   medClass: r.med_class,
   defaultDose: r.default_dose ?? '',
   active: bool(r.active),
+  maxPerDay: r.max_per_day ?? null,
 });
 
 const toIntake = (r: Row): IntakeWithMed => ({
@@ -291,25 +292,30 @@ export async function listMedications(includeInactive = false): Promise<Medicati
   return rows.map(toMedication);
 }
 
-export async function saveMedication(m: Omit<Medication, 'id'>, id?: number): Promise<number> {
+export type MedicationInput = Omit<Medication, 'id' | 'maxPerDay'> & { maxPerDay?: number | null };
+
+export async function saveMedication(m: MedicationInput, id?: number): Promise<number> {
   const db = await getDb();
+  const maxPerDay = m.maxPerDay ?? null;
   if (id) {
     await db.runAsync(
-      'UPDATE medications SET name=?, med_class=?, default_dose=?, active=? WHERE id=?',
+      'UPDATE medications SET name=?, med_class=?, default_dose=?, active=?, max_per_day=? WHERE id=?',
       m.name,
       m.medClass,
       m.defaultDose,
       int(m.active),
+      maxPerDay,
       id,
     );
     return id;
   }
   const r = await db.runAsync(
-    'INSERT INTO medications (name, med_class, default_dose, active) VALUES (?,?,?,?)',
+    'INSERT INTO medications (name, med_class, default_dose, active, max_per_day) VALUES (?,?,?,?,?)',
     m.name,
     m.medClass,
     m.defaultDose,
     int(m.active),
+    maxPerDay,
   );
   return r.lastInsertRowId;
 }

@@ -8,6 +8,7 @@ import type { IntakeWithMed, Medication } from '@/domain/types';
 import { fmt } from '@/lib/dates';
 import { Button, Chip, Field, Muted, Row, SingleChips } from './components';
 import { DateTimeField } from './DateTimeField';
+import { IntakeWarnings } from './IntakeWarnings';
 import type { Palette } from './theme';
 import { useAppTheme, useStyles } from './ThemeProvider';
 
@@ -104,6 +105,7 @@ export function IntakeForm({
       </View>
       <Field label="Dosis" value={dose} onChangeText={setDose} placeholder="z. B. 50 mg" />
       <DateTimeField label="Eingenommen um" value={time} onChange={setTime} />
+      <IntakeWarnings meds={meds.filter((m) => m.id === medId)} at={time} />
       <Button
         title="Einnahme speichern"
         disabled={medId == null}

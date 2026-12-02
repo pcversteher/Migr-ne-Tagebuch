@@ -40,6 +40,7 @@ import {
   ToggleRow,
 } from '@/ui/components';
 import { DateTimeField } from '@/ui/DateTimeField';
+import { IntakeWarnings } from '@/ui/IntakeWarnings';
 import { IntensityPicker } from '@/ui/IntensityPicker';
 import { SubmenuSymptom } from '@/ui/SubmenuSymptom';
 
@@ -262,6 +263,7 @@ export default function EntryScreen() {
               <Button title="Medikamente anlegen" variant="secondary" onPress={() => router.push('/medications')} />
             )}
           </Section>
+          <IntakeWarnings meds={meds.filter((m) => medSel.includes(m.id))} at={time} />
         </Card>
       ) : null}
 

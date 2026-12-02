@@ -119,6 +119,8 @@ export interface Medication {
   medClass: MedicationClass;
   defaultDose: string;
   active: boolean;
+  /** Höchstens so viele Einnahmen in 24 Stunden (z. B. laut Beipackzettel); null = keine Grenze hinterlegt */
+  maxPerDay: number | null;
 }
 
 export interface MedicationIntake {

@@ -124,6 +124,10 @@ const MIGRATIONS: string[] = [
     note TEXT NOT NULL DEFAULT ''
   );
   `,
+  // v5: Tageshöchstmenge je Akutmedikament (Einnahmen in 24 Stunden)
+  `
+  ALTER TABLE medications ADD COLUMN max_per_day INTEGER;
+  `,
 ];
 
 /** Alle Tabellen mit Nutzerdaten (für Datensicherung / Löschen). */
