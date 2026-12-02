@@ -165,6 +165,16 @@ export function buildReportHtml(
         .join('')}</tbody></table>`
     : '<p>Keine Tagebuchdaten zu Auslösern.</p>';
 
+  const pt = s.patterns;
+  const patternRows = (rows: { label: string; count: number; share: number }[]) =>
+    rows.map((r) => `<tr><td>${esc(r.label)}</td><td>${r.count}</td><td>${pct(r.share)}</td></tr>`).join('');
+  const patternsHtml = pt.attacks
+    ? `${pt.hints.length ? `<ul>${pt.hints.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>` : ''}
+      <div class="cols"><div><h4>Beginn nach Wochentag</h4><table><tbody>${patternRows(pt.weekdays)}</tbody></table></div>
+      <div><h4>Beginn nach Tageszeit</h4><table><tbody>${patternRows(pt.timeOfDay)}</tbody></table>
+      ${pt.menstrual ? `<h4>Um die Menstruation (Tag −2 bis +3)</h4><p>${pt.menstrual.cyclesWithAttack} von ${pt.menstrual.cycles} Zyklen mit Kopfschmerz im Fenster; Kopfschmerz-Rate im Fenster ${pct(pt.menstrual.windowRate)}, sonst ${pct(pt.menstrual.otherRate)}.</p>` : ''}</div></div>`
+    : '<p>Keine Attacken im Zeitraum.</p>';
+
   const wx = s.weather;
   const weather = wx.daysWithWeather
     ? `<table><thead><tr><th>Wetterlage</th><th>Tage</th><th>Kopfschmerztage</th><th>Rate</th></tr></thead><tbody>
@@ -220,6 +230,9 @@ ${eff}
 <h2>Schmerzmerkmale</h2>
 <div class="cols"><div>${dist('Schmerzort', s.locations)}${dist('Schmerzart', s.qualities)}</div>
 <div>${dist('Begleiterscheinungen', s.accompanying)}${dist('Visuelle Halluzinationen – Art', s.visualDetails)}${dist('Akustische Halluzinationen – Art', s.acousticDetails)}${dist('Aura', s.aura)}</div></div>
+
+<h2>Muster</h2>
+${patternsHtml}
 
 <h2>Auslöser</h2>
 ${triggers}

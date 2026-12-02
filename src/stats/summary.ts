@@ -22,6 +22,7 @@ import {
   type OveruseWarning,
 } from './medication';
 import { episodeFeatures } from './migraineCriteria';
+import { patternAnalysis, type PatternAnalysis } from './patterns';
 
 export interface CountRow {
   key: string;
@@ -67,6 +68,7 @@ export interface Summary {
   effectiveness: MedEffectiveness[];
   triggers: TriggerRow[];
   weather: WeatherAnalysis;
+  patterns: PatternAnalysis;
 }
 
 function countBy<T extends string>(
@@ -156,5 +158,6 @@ export function computeSummary(ds: Dataset, fromDay: string, toDay: string): Sum
     effectiveness: effectiveness(ds.intakes),
     triggers: triggerAnalysis(days),
     weather: weatherAnalysis(days),
+    patterns: patternAnalysis(ds, days, fromDay, toDay),
   };
 }

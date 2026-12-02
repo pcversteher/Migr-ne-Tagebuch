@@ -242,6 +242,41 @@ export default function StatsScreen() {
           </Card>
 
           <Card>
+            <Title>Muster</Title>
+            {s.patterns.hints.length ? (
+              <Notice tone="info">{s.patterns.hints.map((h) => `• ${h}`).join('\n')}</Notice>
+            ) : (
+              <Muted>
+                {s.patterns.attacks < 6
+                  ? 'Für Muster braucht es mindestens 6 Attacken im Zeitraum.'
+                  : 'Keine auffällige Häufung nach Wochentag oder Tageszeit.'}
+              </Muted>
+            )}
+            {s.patterns.attacks ? (
+              <>
+                <Section title="Beginn nach Wochentag">
+                  <HBarList
+                    items={s.patterns.weekdays.map((r) => ({ label: r.label, value: r.count, display: String(r.count) }))}
+                  />
+                </Section>
+                <Section title="Beginn nach Tageszeit">
+                  <HBarList
+                    items={s.patterns.timeOfDay.map((r) => ({ label: r.label, value: r.count, display: String(r.count) }))}
+                  />
+                </Section>
+              </>
+            ) : null}
+            {s.patterns.menstrual ? (
+              <Section title="Um die Menstruation (Tag −2 bis +3)">
+                <Muted>
+                  {s.patterns.menstrual.cyclesWithAttack} von {s.patterns.menstrual.cycles} Zyklen mit Kopfschmerz im Fenster ·
+                  Kopfschmerz-Rate im Fenster {pct(s.patterns.menstrual.windowRate)}, sonst {pct(s.patterns.menstrual.otherRate)}
+                </Muted>
+              </Section>
+            ) : null}
+          </Card>
+
+          <Card>
             <Title>Auslöser</Title>
             <Muted>Kopfschmerz-Rate an Tagen mit vs. ohne Auslöser (nur Tage mit ausgefülltem Tagebuch).</Muted>
             {s.triggers.length === 0 ? <Muted>Noch keine Tagebuchdaten.</Muted> : null}
