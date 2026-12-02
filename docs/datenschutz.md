@@ -64,6 +64,8 @@ PDF und CSV sind nicht verschlüsselt. Die Datensicherung wird mit deinem Passwo
 
 Die App enthält keine Werbung, keine Analyse- oder Tracking-Werkzeuge und keine Dienste für Absturzberichte. Deine Daten werden weder verkauft noch an Dritte weitergegeben.
 
+Wird die App durch einen Fehler beendet, merkt sie sich die Fehlermeldung (ohne Tagebuchdaten) lokal auf dem Gerät und zeigt sie beim nächsten Start einmal an. Sie wird danach gelöscht und nur weitergegeben, wenn du sie selbst über „Bericht teilen“ verschickst.
+
 ## Speicherdauer und Löschung
 
 Deine Daten bleiben gespeichert, bis du sie löschst. Einzelne Einträge kannst du in der App löschen, alle Daten unter Einstellungen › „Alle Daten löschen“. Beim Deinstallieren der App werden alle in der App gespeicherten Daten entfernt. Dateien, die du exportiert oder geteilt hast, bleiben an dem Ort, an dem du sie abgelegt hast.

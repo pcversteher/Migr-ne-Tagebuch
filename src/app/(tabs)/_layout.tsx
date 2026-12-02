@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Text, type ColorValue } from 'react-native';
 import { router, Tabs } from 'expo-router';
 import { getOpenEpisode } from '@/db/repo';
+import { listenNotificationTaps } from '@/services/notificationRouting';
 import { listenQuickActions } from '@/services/quickActions';
 import { useAppTheme } from '@/ui/ThemeProvider';
 
@@ -30,6 +31,9 @@ export default function TabsLayout() {
       }),
     [],
   );
+
+  // Angetippte Erinnerungen (Wirkung, Tagebuch, Sicherung, Wetter) – aus demselben Grund hier.
+  useEffect(() => listenNotificationTaps((url) => (url === '/' ? router.navigate('/') : router.push(url as never))), []);
 
   return (
     <Tabs

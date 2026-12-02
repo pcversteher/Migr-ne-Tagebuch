@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
-import { AppState } from 'react-native';
-import { router, Stack } from 'expo-router';
+import { Alert, AppState, Pressable, ScrollView, Share, Text, useColorScheme, View } from 'react-native';
+import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import * as Notifications from 'expo-notifications';
+import { installCrashHandler, recordCrash, takeLastCrash } from '@/services/crashLog';
 import { getDb } from '@/db/database';
 import { onEpisodesChanged } from '@/lib/changes';
 import {
@@ -16,6 +16,50 @@ import { checkWeatherWarning, syncWeatherTask } from '@/services/weatherWarning'
 import { ensureDayWeather, syncPendingWeather } from '@/services/weather/weatherSync';
 import { LockGate } from '@/ui/LockGate';
 import { ThemeProvider, useAppTheme } from '@/ui/ThemeProvider';
+
+// So früh wie möglich: schwere JS-Fehler für den nächsten Start protokollieren
+installCrashHandler();
+
+/**
+ * Fängt Fehler beim Anzeigen ab, statt die App zu beenden, und bietet einen Neuversuch an.
+ * Bewusst ohne ThemeProvider/Datenbank, damit diese Anzeige selbst nicht scheitern kann.
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  const dark = useColorScheme() === 'dark';
+  useEffect(() => recordCrash(error, 'Anzeige (abgefangen)'), [error]);
+  const fg = dark ? '#F2F2F7' : '#1C1C1E';
+  const button = { padding: 14, borderRadius: 10, alignItems: 'center' as const, marginTop: 12 };
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: dark ? '#000' : '#F2F2F7' }}
+      contentContainerStyle={{ padding: 24, paddingTop: 80 }}
+    >
+      <Text style={{ fontSize: 22, fontWeight: '600', color: fg }}>Da ist etwas schiefgegangen</Text>
+      <Text style={{ fontSize: 16, color: fg, marginTop: 12 }}>
+        Deine Einträge sind nicht betroffen. Versuche es erneut. Wenn der Fehler bleibt, teile bitte den Fehlerbericht – er
+        enthält keine Tagebuchdaten.
+      </Text>
+      <Text selectable style={{ fontSize: 13, color: fg, opacity: 0.7, marginTop: 16 }}>
+        {error.name}: {error.message}
+      </Text>
+      <View style={{ marginTop: 12 }}>
+        <Pressable style={[button, { backgroundColor: '#4B4FC4' }]} onPress={retry}>
+          <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }}>Erneut versuchen</Text>
+        </Pressable>
+        <Pressable
+          style={[button, { borderWidth: 1, borderColor: '#4B4FC4' }]}
+          onPress={() =>
+            void Share.share({ message: `${error.name}: ${error.message}\n${error.stack ?? ''}`.slice(0, 4000) }).catch(
+              () => {},
+            )
+          }
+        >
+          <Text style={{ color: '#4B4FC4', fontSize: 16, fontWeight: '600' }}>Fehlerbericht teilen</Text>
+        </Pressable>
+      </View>
+    </ScrollView>
+  );
+}
 
 export default function RootLayout() {
   useEffect(() => {
@@ -45,22 +89,23 @@ export default function RootLayout() {
     };
   }, []);
 
-  // Antippen einer Erinnerung öffnet die passende Seite
   useEffect(() => {
     configureNotifications().catch(() => {});
     setupQuickActions();
     // Fälligkeit der Datensicherung bei jedem Start neu berechnen
     scheduleBackupReminder().catch(() => {});
-    const open = (response: Notifications.NotificationResponse | null) => {
-      const url = response?.notification.request.content.data?.url;
-      if (typeof url === 'string') {
-        router.push(url as never);
-        Notifications.clearLastNotificationResponse();
-      }
-    };
-    open(Notifications.getLastNotificationResponse());
-    const sub = Notifications.addNotificationResponseReceivedListener(open);
-    return () => sub.remove();
+    // Das Antippen einer Erinnerung wird im Tab-Layout behandelt – erst dort gibt es einen Navigator.
+    const crash = takeLastCrash();
+    if (crash) {
+      Alert.alert(
+        'Die App wurde unerwartet beendet',
+        'Beim letzten Mal ist ein Fehler aufgetreten. Du kannst den Fehlerbericht teilen, damit er behoben werden kann. Er enthält keine Tagebuchdaten.',
+        [
+          { text: 'Schließen', style: 'cancel' },
+          { text: 'Bericht teilen', onPress: () => void Share.share({ message: crash }).catch(() => {}) },
+        ],
+      );
+    }
   }, []);
 
   return (

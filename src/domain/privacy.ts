@@ -98,6 +98,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
     title: 'Keine Weitergabe, kein Tracking',
     body: [
       'Die App enthält keine Werbung, keine Analyse- oder Tracking-Werkzeuge und keine Dienste für Absturzberichte. Deine Daten werden weder verkauft noch an Dritte weitergegeben.',
+      'Wird die App durch einen Fehler beendet, merkt sie sich die Fehlermeldung (ohne Tagebuchdaten) lokal auf dem Gerät und zeigt sie beim nächsten Start einmal an. Sie wird danach gelöscht und nur weitergegeben, wenn du sie selbst über „Bericht teilen“ verschickst.',
     ],
   },
   {
