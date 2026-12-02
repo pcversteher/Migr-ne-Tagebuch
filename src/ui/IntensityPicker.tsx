@@ -1,9 +1,12 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { intensityLabel } from '@/domain/labels';
-import { colors, painColor, painTextColor, radius } from './theme';
+import { painColor, painTextColor, radius, type Palette } from './theme';
+import { useAppTheme, useStyles } from './ThemeProvider';
 
 /** Schmerzstärke 0–10 als Tastenreihe (gut mit einer Hand bedienbar, auch während einer Attacke). */
 export function IntensityPicker({ value, onChange }: { value: number | null; onChange: (v: number) => void }) {
+  const styles = useStyles(makeStyles);
+  const { colors } = useAppTheme();
   return (
     <View style={{ gap: 8 }}>
       <View style={styles.row}>
@@ -18,11 +21,11 @@ export function IntensityPicker({ value, onChange }: { value: number | null; onC
               onPress={() => onChange(i)}
               style={[
                 styles.cell,
-                { backgroundColor: painColor(i) },
+                { backgroundColor: painColor(i, colors) },
                 selected && styles.selected,
               ]}
             >
-              <Text style={[styles.num, { color: painTextColor(i) }]}>{i}</Text>
+              <Text style={[styles.num, { color: painTextColor(i, colors) }]}>{i}</Text>
             </Pressable>
           );
         })}
@@ -34,7 +37,7 @@ export function IntensityPicker({ value, onChange }: { value: number | null; onC
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   row: { flexDirection: 'row', gap: 4 },
   cell: {
     flex: 1,

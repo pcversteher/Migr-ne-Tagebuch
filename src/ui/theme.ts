@@ -1,30 +1,57 @@
-export const colors = {
+export const lightColors = {
   bg: '#F5F6F8',
   card: '#FFFFFF',
+  input: '#FFFFFF',
   text: '#1D2433',
   muted: '#6B7385',
   border: '#E1E4EA',
   primary: '#4B4FC4',
+  onPrimary: '#FFFFFF',
   primarySoft: '#E7E8FA',
   danger: '#C2413A',
   warning: '#B7791F',
   warningSoft: '#FDF3E1',
+  warningBorder: '#F3D9A4',
   success: '#2F855A',
   // Schmerzstärke: schmerzfrei → stark
   pain: ['#E8F3EC', '#FCE9B8', '#F6C177', '#E9875B', '#C2413A'],
 };
 
+export type Palette = typeof lightColors;
+
+export const darkColors: Palette = {
+  bg: '#111318',
+  card: '#1B1E26',
+  input: '#151820',
+  text: '#E6E8EE',
+  muted: '#9AA1B2',
+  border: '#2E333E',
+  primary: '#7C80EC',
+  onPrimary: '#FFFFFF',
+  primarySoft: '#2A2D52',
+  danger: '#E5675F',
+  warning: '#E0A84A',
+  warningSoft: '#33291A',
+  warningBorder: '#5C4A22',
+  success: '#55B685',
+  // Stufen 1–10 bleiben gleich (gut unterscheidbar), „schmerzfrei“ wird dunkel
+  pain: ['#1F3A2B', '#FCE9B8', '#F6C177', '#E9875B', '#C2413A'],
+};
+
 /** Farbe für eine Schmerzstärke 0–10. */
-export function painColor(intensity: number): string {
-  if (intensity <= 0) return colors.pain[0];
-  if (intensity <= 3) return colors.pain[1];
-  if (intensity <= 5) return colors.pain[2];
-  if (intensity <= 7) return colors.pain[3];
-  return colors.pain[4];
+export function painColor(intensity: number, c: Palette): string {
+  if (intensity <= 0) return c.pain[0];
+  if (intensity <= 3) return c.pain[1];
+  if (intensity <= 5) return c.pain[2];
+  if (intensity <= 7) return c.pain[3];
+  return c.pain[4];
 }
 
-export function painTextColor(intensity: number): string {
-  return intensity >= 6 ? '#FFFFFF' : colors.text;
+/** Schriftfarbe auf painColor(): Stufen 1–5 sind in beiden Ansichten hell hinterlegt. */
+export function painTextColor(intensity: number, c: Palette): string {
+  if (intensity >= 6) return '#FFFFFF';
+  if (intensity >= 1) return lightColors.text;
+  return c.text;
 }
 
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 };

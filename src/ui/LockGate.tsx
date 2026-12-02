@@ -2,7 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { AppState, StyleSheet, Text, View } from 'react-native';
 import { authenticate, getLockSettings, shouldRelock, type LockSettings } from '@/services/appLock';
 import { Button } from './components';
-import { colors } from './theme';
+import type { Palette } from './theme';
+import { useAppTheme, useStyles } from './ThemeProvider';
 
 type State = 'loading' | 'locked' | 'unlocked';
 
@@ -17,6 +18,7 @@ export const useLockGate = () => useContext(LockContext);
  * Im App-Umschalter wird der Inhalt verdeckt.
  */
 export function LockGate({ children }: { children: ReactNode }) {
+  const styles = useStyles(makeStyles);
   const [state, setState] = useState<State>('loading');
   const [hidden, setHidden] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -106,7 +108,7 @@ export function LockGate({ children }: { children: ReactNode }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   cover: {
     position: 'absolute',
     top: 0,

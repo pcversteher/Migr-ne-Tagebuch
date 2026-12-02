@@ -2,7 +2,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { WeatherSnapshot } from '@/domain/types';
 import { BIO_LEVEL_LABEL } from '@/services/weather/dwdBiowetter';
 import { STIMULUS_LABEL } from '@/services/weather/weatherIndex';
-import { colors } from './theme';
+import type { Palette } from './theme';
+import { useAppTheme, useStyles } from './ThemeProvider';
 
 const signed = (v: number | null, unit: string) => (v == null ? '–' : `${v > 0 ? '+' : ''}${v.toFixed(1)} ${unit}`);
 
@@ -19,6 +20,7 @@ export interface WeatherValues {
 
 /** Kompakte Wetterzeile für Einträge und Tage. */
 export function WeatherLine({ snapshot }: { snapshot: WeatherSnapshot | null }) {
+  const styles = useStyles(makeStyles);
   if (!snapshot) return null;
   if (snapshot.status === 'pending') return <Text style={styles.muted}>Wetter wird geladen …</Text>;
   if (snapshot.status === 'failed') return <Text style={styles.muted}>Wetter nicht verfügbar</Text>;
@@ -26,6 +28,8 @@ export function WeatherLine({ snapshot }: { snapshot: WeatherSnapshot | null }) 
 }
 
 export function WeatherSummary({ w, compact }: { w: WeatherValues; compact?: boolean }) {
+  const styles = useStyles(makeStyles);
+  const { colors } = useAppTheme();
   const parts = [
     w.temperature != null ? `${w.temperature.toFixed(0)} °C` : null,
     w.pressure != null ? `${w.pressure.toFixed(0)} hPa (${signed(w.pressureDelta24h, 'hPa/24 h')})` : null,
@@ -47,7 +51,7 @@ export function WeatherSummary({ w, compact }: { w: WeatherValues; compact?: boo
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   muted: { fontSize: 13, color: colors.muted },
   body: { fontSize: 15, color: colors.text },
 });

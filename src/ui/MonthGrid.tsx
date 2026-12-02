@@ -3,12 +3,15 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { dayKey, parseDayKey } from '@/lib/dates';
 import type { DaySummary } from '@/stats/daily';
 import { ACUTE_CLASSES } from '@/stats/medication';
-import { colors, painColor, painTextColor, radius } from './theme';
+import { painColor, painTextColor, radius, type Palette } from './theme';
+import { useAppTheme, useStyles } from './ThemeProvider';
 
 const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 
 /** Monatsraster: Farbe = max. Schmerzstärke, Punkt = Akutmedikament, M = Migräne. */
 export function MonthGrid({ days, onPressDay }: { days: DaySummary[]; onPressDay: (date: string) => void }) {
+  const styles = useStyles(makeStyles);
+  const { colors } = useAppTheme();
   if (days.length === 0) return null;
   const offset = (getDay(parseDayKey(days[0].date)) + 6) % 7; // Montag = 0
   const today = dayKey(new Date());
@@ -29,8 +32,8 @@ export function MonthGrid({ days, onPressDay }: { days: DaySummary[]; onPressDay
           {cells.slice(r * 7, r * 7 + 7).map((d, i) => {
             if (!d) return <View key={i} style={styles.cell} />;
             const future = d.date > today;
-            const bg = d.headache ? painColor(d.maxIntensity) : colors.card;
-            const fg = d.headache ? painTextColor(d.maxIntensity) : colors.text;
+            const bg = d.headache ? painColor(d.maxIntensity, colors) : colors.card;
+            const fg = d.headache ? painTextColor(d.maxIntensity, colors) : colors.text;
             const acute = d.medClasses.some((c) => ACUTE_CLASSES.includes(c));
             return (
               <Pressable
@@ -57,6 +60,8 @@ export function MonthGrid({ days, onPressDay }: { days: DaySummary[]; onPressDay
 }
 
 export function MonthLegend() {
+  const styles = useStyles(makeStyles);
+  const { colors } = useAppTheme();
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
       {[
@@ -66,7 +71,7 @@ export function MonthLegend() {
         ['sehr stark', 9],
       ].map(([l, v]) => (
         <View key={l as string} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: painColor(v as number) }} />
+          <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: painColor(v as number, colors) }} />
           <Text style={styles.legend}>{l}</Text>
         </View>
       ))}
@@ -79,7 +84,7 @@ export function MonthLegend() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   row: { flexDirection: 'row', gap: 4 },
   weekday: { flex: 1, textAlign: 'center', fontSize: 12, color: colors.muted },
   cell: { flex: 1, aspectRatio: 1 },
@@ -94,6 +99,6 @@ const styles = StyleSheet.create({
   num: { fontSize: 13, fontWeight: '600' },
   marks: { flexDirection: 'row', gap: 3, alignItems: 'center', minHeight: 10 },
   mark: { fontSize: 9, fontWeight: '700' },
-  pill: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary, borderWidth: 1, borderColor: '#fff' },
+  pill: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary, borderWidth: 1, borderColor: colors.card },
   legend: { fontSize: 12, color: colors.muted },
 });

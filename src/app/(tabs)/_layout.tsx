@@ -1,6 +1,6 @@
 import { Text, type ColorValue } from 'react-native';
 import { Tabs } from 'expo-router';
-import { colors } from '@/ui/theme';
+import { useAppTheme } from '@/ui/ThemeProvider';
 
 // Einfache Text-Icons, damit keine Icon-Bibliothek nötig ist.
 const icon = (glyph: string) =>
@@ -9,11 +9,14 @@ const icon = (glyph: string) =>
   };
 
 export default function TabsLayout() {
+  const { colors } = useAppTheme();
   return (
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.muted,
+        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border },
+        sceneStyle: { backgroundColor: colors.bg },
         headerStyle: { backgroundColor: colors.card },
         headerTitleStyle: { color: colors.text },
       }}

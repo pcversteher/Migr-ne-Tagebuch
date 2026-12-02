@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, painColor } from './theme';
+import { painColor, type Palette } from './theme';
+import { useAppTheme, useStyles } from './ThemeProvider';
 
 // Schlanke Diagramme ohne zusätzliche Bibliothek (nur Views).
 
@@ -13,6 +14,8 @@ export interface BarItem {
 
 /** Horizontale Balken, z. B. für Verteilungen und Kopfschmerzraten. */
 export function HBarList({ items, max }: { items: BarItem[]; max?: number }) {
+  const styles = useStyles(makeStyles);
+  const { colors } = useAppTheme();
   const top = max ?? Math.max(1, ...items.map((i) => i.value));
   if (items.length === 0) return <Text style={styles.empty}>Noch keine Daten</Text>;
   return (
@@ -41,6 +44,8 @@ export function HBarList({ items, max }: { items: BarItem[]; max?: number }) {
 
 /** Vertikale Säulen, z. B. Kopfschmerztage pro Monat. */
 export function VBarChart({ items, height = 140 }: { items: BarItem[]; height?: number }) {
+  const styles = useStyles(makeStyles);
+  const { colors } = useAppTheme();
   const top = Math.max(1, ...items.map((i) => i.value));
   return (
     <View style={[styles.vWrap, { height: height + 36 }]}>
@@ -67,6 +72,8 @@ export function PainPressureStrip({
   days: { date: string; intensity: number; pressure: number | null }[];
   height?: number;
 }) {
+  const styles = useStyles(makeStyles);
+  const { colors } = useAppTheme();
   const pressures = days.map((d) => d.pressure).filter((p): p is number => p != null);
   const pMin = pressures.length ? Math.min(...pressures) : 0;
   const pMax = pressures.length ? Math.max(...pressures) : 1;
@@ -82,7 +89,7 @@ export function PainPressureStrip({
             <View
               style={{
                 height: (d.intensity / 10) * height,
-                backgroundColor: painColor(d.intensity),
+                backgroundColor: painColor(d.intensity, colors),
                 borderTopLeftRadius: 2,
                 borderTopRightRadius: 2,
               }}
@@ -98,7 +105,7 @@ export function PainPressureStrip({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   empty: { color: colors.muted, fontSize: 14 },
   hHeader: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   hLabel: { flex: 1, fontSize: 14, color: colors.text },

@@ -10,7 +10,7 @@ import { useLoad } from '@/lib/useLoad';
 import type { Bucket } from '@/stats/correlation';
 import { HBarList, PainPressureStrip, VBarChart } from '@/ui/Charts';
 import { Body, Button, Card, Chip, Muted, Notice, Row, Screen, Section, Stat, Title } from '@/ui/components';
-import { colors } from '@/ui/theme';
+import { useAppTheme } from '@/ui/ThemeProvider';
 
 const RANGES = [30, 90, 180, 365];
 
@@ -27,10 +27,10 @@ const rateBars = (buckets: Bucket[]) =>
       label: `${b.label} (${b.days} T.)`,
       value: b.rate ?? 0,
       display: pct(b.rate),
-      color: colors.primary,
     }));
 
 export default function StatsScreen() {
+  const { colors } = useAppTheme();
   const [range, setRange] = useState(90);
   const [busy, setBusy] = useState<'pdf' | 'csv' | null>(null);
   const { data } = useLoad(() => loadRange(range), [range]);

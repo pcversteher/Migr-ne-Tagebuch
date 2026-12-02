@@ -6,7 +6,6 @@ import { fmt } from '@/lib/dates';
 import { useLoad } from '@/lib/useLoad';
 import { Body, Button, Card, Muted, Notice, Row, Screen, Title } from '@/ui/components';
 import { VBarChart } from '@/ui/Charts';
-import { colors } from '@/ui/theme';
 
 const TYPES: QuestionnaireType[] = ['midas', 'hit6'];
 
@@ -45,7 +44,7 @@ export default function QuestionnairesScreen() {
                 items={[...list]
                   .reverse()
                   .slice(-8)
-                  .map((q) => ({ label: fmt.date(q.completedAt).slice(0, 5), value: q.score, color: colors.primary }))}
+                  .map((q) => ({ label: fmt.date(q.completedAt).slice(0, 5), value: q.score }))}
               />
             ) : null}
             <Button

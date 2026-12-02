@@ -14,7 +14,8 @@ import {
 } from '@/domain/labels';
 import type { SymptomEntry, WeatherSnapshot } from '@/domain/types';
 import { fmt } from '@/lib/dates';
-import { colors, painColor, painTextColor, radius } from './theme';
+import { painColor, painTextColor, radius, type Palette } from './theme';
+import { useAppTheme, useStyles } from './ThemeProvider';
 import { WeatherLine } from './WeatherInfo';
 
 export function symptomSummary(e: SymptomEntry): string[] {
@@ -35,9 +36,11 @@ export function symptomSummary(e: SymptomEntry): string[] {
 }
 
 export function IntensityBadge({ value, size = 40 }: { value: number; size?: number }) {
+  const styles = useStyles(makeStyles);
+  const { colors } = useAppTheme();
   return (
-    <View style={[styles.badge, { width: size, height: size, backgroundColor: painColor(value) }]}>
-      <Text style={[styles.badgeText, { color: painTextColor(value) }]}>{value}</Text>
+    <View style={[styles.badge, { width: size, height: size, backgroundColor: painColor(value, colors) }]}>
+      <Text style={[styles.badgeText, { color: painTextColor(value, colors) }]}>{value}</Text>
     </View>
   );
 }
@@ -53,6 +56,7 @@ export function EntryCard({
   onPress?: () => void;
   showDate?: boolean;
 }) {
+  const styles = useStyles(makeStyles);
   const lines = symptomSummary(entry);
   return (
     <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}>
@@ -73,7 +77,7 @@ export function EntryCard({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   card: {
     flexDirection: 'row',
     gap: 12,

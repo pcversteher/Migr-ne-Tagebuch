@@ -7,7 +7,7 @@ import { getDb } from '@/db/database';
 import { configureNotifications } from '@/services/reminders';
 import { ensureDayWeather, syncPendingWeather } from '@/services/weather/weatherSync';
 import { LockGate } from '@/ui/LockGate';
-import { colors } from '@/ui/theme';
+import { ThemeProvider, useAppTheme } from '@/ui/ThemeProvider';
 
 export default function RootLayout() {
   useEffect(() => {
@@ -39,8 +39,19 @@ export default function RootLayout() {
   }, []);
 
   return (
-    <LockGate>
-      <StatusBar style="dark" />
+    <ThemeProvider>
+      <LockGate>
+        <RootStack />
+      </LockGate>
+    </ThemeProvider>
+  );
+}
+
+function RootStack() {
+  const { colors, dark } = useAppTheme();
+  return (
+    <>
+      <StatusBar style={dark ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: colors.card },
@@ -62,6 +73,6 @@ export default function RootLayout() {
         <Stack.Screen name="prophylaxis-edit" options={{ title: 'Dauermedikation', presentation: 'modal' }} />
         <Stack.Screen name="privacy" options={{ title: 'Datenschutz' }} />
       </Stack>
-    </LockGate>
+    </>
   );
 }

@@ -1,7 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 import type { Option } from '@/domain/labels';
 import { Chip, Field, Muted, MultiChips } from './components';
-import { colors, radius } from './theme';
+import { radius, type Palette } from './theme';
+import { useAppTheme, useStyles } from './ThemeProvider';
 
 /**
  * Begleiterscheinung mit Untermenü: Ein Chip schaltet das Symptom an;
@@ -28,6 +29,7 @@ export function SubmenuSymptom<T extends string>({
   note: string;
   onNote: (v: string) => void;
 }) {
+  const styles = useStyles(makeStyles);
   return (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row' }}>
@@ -44,7 +46,7 @@ export function SubmenuSymptom<T extends string>({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   panel: {
     gap: 10,
     padding: 12,

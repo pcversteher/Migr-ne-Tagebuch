@@ -12,34 +12,47 @@ import {
   type ViewStyle,
 } from 'react-native';
 import type { Option } from '@/domain/labels';
-import { colors, radius, spacing } from './theme';
+import { radius, spacing, type Palette } from './theme';
+import { useAppTheme, useStyles } from './ThemeProvider';
 
 export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
+  const styles = useStyles(makeStyles);
+  const { dark } = useAppTheme();
   if (!scroll) return <View style={styles.screen}>{children}</View>;
   return (
-    <ScrollView style={styles.screenScroll} contentContainerStyle={styles.screenContent} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      style={styles.screenScroll}
+      contentContainerStyle={styles.screenContent}
+      keyboardShouldPersistTaps="handled"
+      indicatorStyle={dark ? 'white' : 'black'}
+    >
       {children}
     </ScrollView>
   );
 }
 
 export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+  const styles = useStyles(makeStyles);
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
 export function Title({ children }: { children: ReactNode }) {
+  const styles = useStyles(makeStyles);
   return <Text style={styles.title}>{children}</Text>;
 }
 
 export function Label({ children }: { children: ReactNode }) {
+  const styles = useStyles(makeStyles);
   return <Text style={styles.label}>{children}</Text>;
 }
 
 export function Muted({ children, style }: { children: ReactNode; style?: object }) {
+  const styles = useStyles(makeStyles);
   return <Text style={[styles.muted, style]}>{children}</Text>;
 }
 
 export function Body({ children, style }: { children: ReactNode; style?: object }) {
+  const styles = useStyles(makeStyles);
   return <Text style={[styles.body, style]}>{children}</Text>;
 }
 
@@ -60,13 +73,15 @@ export function Button({
   loading?: boolean;
   style?: ViewStyle;
 }) {
+  const styles = useStyles(makeStyles);
+  const { colors } = useAppTheme();
   const bg = {
     primary: colors.primary,
     secondary: colors.primarySoft,
     danger: colors.danger,
     ghost: 'transparent',
   }[variant];
-  const fg = variant === 'primary' || variant === 'danger' ? '#fff' : colors.primary;
+  const fg = variant === 'primary' || variant === 'danger' ? colors.onPrimary : colors.primary;
   return (
     <Pressable
       accessibilityRole="button"
@@ -84,6 +99,7 @@ export function Button({
 }
 
 export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  const styles = useStyles(makeStyles);
   return (
     <Pressable
       accessibilityRole="button"
@@ -106,7 +122,7 @@ export function MultiChips<T extends string>({
   onChange: (v: T[]) => void;
 }) {
   return (
-    <View style={styles.chips}>
+    <View style={chipsStyle}>
       {options.map((o) => {
         const selected = value.includes(o.value);
         return (
@@ -132,7 +148,7 @@ export function SingleChips<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <View style={styles.chips}>
+    <View style={chipsStyle}>
       {options.map((o) => (
         <Chip key={o.value} label={o.label} selected={value === o.value} onPress={() => onChange(o.value)} />
       ))}
@@ -141,6 +157,8 @@ export function SingleChips<T extends string>({
 }
 
 export function ToggleRow({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+  const styles = useStyles(makeStyles);
+  const { colors } = useAppTheme();
   return (
     <View style={styles.toggleRow}>
       <Text style={[styles.body, { flex: 1 }]}>{label}</Text>
@@ -150,11 +168,19 @@ export function ToggleRow({ label, value, onChange }: { label: string; value: bo
 }
 
 export function Field(props: TextInputProps & { label?: string }) {
+  const styles = useStyles(makeStyles);
+  const { colors, dark } = useAppTheme();
   const { label, style, ...rest } = props;
   return (
     <View style={{ gap: spacing.xs }}>
       {label ? <Label>{label}</Label> : null}
-      <TextInput placeholderTextColor={colors.muted} style={[styles.input, style]} {...rest} />
+      <TextInput
+        placeholderTextColor={colors.muted}
+        keyboardAppearance={dark ? 'dark' : 'light'}
+        selectionColor={colors.primary}
+        style={[styles.input, style]}
+        {...rest}
+      />
     </View>
   );
 }
@@ -170,10 +196,12 @@ export function Section({ title, children, hint }: { title: string; children: Re
 }
 
 export function Row({ children, style }: { children: ReactNode; style?: ViewStyle }) {
-  return <View style={[styles.row, style]}>{children}</View>;
+  return <View style={[rowStyle, style]}>{children}</View>;
 }
 
 export function Notice({ children, tone = 'warning' }: { children: ReactNode; tone?: 'warning' | 'info' }) {
+  const styles = useStyles(makeStyles);
+  const { colors } = useAppTheme();
   return (
     <View style={[styles.notice, tone === 'info' && { backgroundColor: colors.primarySoft, borderColor: colors.primarySoft }]}>
       <Text style={styles.body}>{children}</Text>
@@ -182,6 +210,7 @@ export function Notice({ children, tone = 'warning' }: { children: ReactNode; to
 }
 
 export function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  const styles = useStyles(makeStyles);
   return (
     <View style={styles.stat}>
       <Text style={styles.statValue}>{value}</Text>
@@ -191,71 +220,73 @@ export function Stat({ label, value, sub }: { label: string; value: string; sub?
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  screenScroll: { flex: 1, backgroundColor: colors.bg },
-  screenContent: { padding: spacing.lg, gap: spacing.lg, paddingBottom: 48 },
-  card: {
-    backgroundColor: colors.card,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    gap: spacing.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
-  title: { fontSize: 18, fontWeight: '700', color: colors.text },
-  label: { fontSize: 14, fontWeight: '600', color: colors.text },
-  muted: { fontSize: 13, color: colors.muted },
-  body: { fontSize: 15, color: colors.text },
-  button: {
-    minHeight: 48,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  buttonText: { fontSize: 16, fontWeight: '600' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  chip: {
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-  },
-  chipSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { fontSize: 14, color: colors.text },
-  chipTextSelected: { color: '#fff', fontWeight: '600' },
-  toggleRow: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 10,
-    fontSize: 15,
-    color: colors.text,
-    backgroundColor: '#fff',
-  },
-  row: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
-  notice: {
-    backgroundColor: colors.warningSoft,
-    borderColor: '#F3D9A4',
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: spacing.md,
-  },
-  stat: {
-    flexGrow: 1,
-    flexBasis: '45%',
-    backgroundColor: colors.card,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
-  statValue: { fontSize: 24, fontWeight: '700', color: colors.text },
-  statLabel: { fontSize: 13, color: colors.muted, marginTop: 2 },
-  statSub: { fontSize: 12, color: colors.muted },
-});
+const chipsStyle: ViewStyle = { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm };
+const rowStyle: ViewStyle = { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' };
+
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.bg },
+    screenScroll: { flex: 1, backgroundColor: colors.bg },
+    screenContent: { padding: spacing.lg, gap: spacing.lg, paddingBottom: 48 },
+    card: {
+      backgroundColor: colors.card,
+      borderRadius: radius.lg,
+      padding: spacing.lg,
+      gap: spacing.md,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
+    },
+    title: { fontSize: 18, fontWeight: '700', color: colors.text },
+    label: { fontSize: 14, fontWeight: '600', color: colors.text },
+    muted: { fontSize: 13, color: colors.muted },
+    body: { fontSize: 15, color: colors.text },
+    button: {
+      minHeight: 48,
+      borderRadius: radius.md,
+      paddingHorizontal: spacing.lg,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    buttonText: { fontSize: 16, fontWeight: '600' },
+    chip: {
+      paddingVertical: 8,
+      paddingHorizontal: 12,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.card,
+    },
+    chipSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
+    chipText: { fontSize: 14, color: colors.text },
+    chipTextSelected: { color: colors.onPrimary, fontWeight: '600' },
+    toggleRow: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
+    input: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.sm,
+      paddingHorizontal: spacing.md,
+      paddingVertical: 10,
+      fontSize: 15,
+      color: colors.text,
+      backgroundColor: colors.input,
+    },
+    notice: {
+      backgroundColor: colors.warningSoft,
+      borderColor: colors.warningBorder,
+      borderWidth: 1,
+      borderRadius: radius.md,
+      padding: spacing.md,
+    },
+    stat: {
+      flexGrow: 1,
+      flexBasis: '45%',
+      backgroundColor: colors.card,
+      borderRadius: radius.md,
+      padding: spacing.md,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
+    },
+    statValue: { fontSize: 24, fontWeight: '700', color: colors.text },
+    statLabel: { fontSize: 13, color: colors.muted, marginTop: 2 },
+    statSub: { fontSize: 12, color: colors.muted },
+  });

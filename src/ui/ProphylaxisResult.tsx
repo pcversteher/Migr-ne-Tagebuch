@@ -4,13 +4,14 @@ import { fmt } from '@/lib/dates';
 import { num1 } from '@/lib/format';
 import { Body, Muted } from './components';
 import { HBarList } from './Charts';
-import { colors } from './theme';
+import { useAppTheme } from './ThemeProvider';
 
 const range = (w: Window) => `${fmt.date(new Date(`${w.from}T12:00:00`))} – ${fmt.date(new Date(`${w.to}T12:00:00`))}`;
 const signedPct = (v: number | null) => (v == null ? '–' : `${v >= 0 ? '−' : '+'}${Math.abs(Math.round(v))} %`);
 
 /** Vorher-Nachher-Vergleich einer Prophylaxe. */
 export function ProphylaxisResult({ e }: { e: ProphylaxisEvaluation }) {
+  const { colors } = useAppTheme();
   if (e.status === 'tooEarly') {
     return (
       <Muted>

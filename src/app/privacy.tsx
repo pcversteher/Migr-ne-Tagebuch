@@ -1,9 +1,10 @@
 import { View } from 'react-native';
 import { PRIVACY_SECTIONS, PRIVACY_UPDATED } from '@/domain/privacy';
 import { Body, Card, Muted, Screen, Title } from '@/ui/components';
-import { colors } from '@/ui/theme';
+import { useAppTheme } from '@/ui/ThemeProvider';
 
 export default function PrivacyScreen() {
+  const { colors } = useAppTheme();
   return (
     <Screen>
       <Muted>Stand: {PRIVACY_UPDATED}</Muted>

@@ -1,7 +1,8 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { fmt } from '@/lib/dates';
-import { colors, radius } from './theme';
+import { radius, type Palette } from './theme';
+import { useAppTheme, useStyles } from './ThemeProvider';
 
 /**
  * Datum + Uhrzeit (mode „datetime“) oder nur Datum (mode „date“) wählen.
@@ -22,6 +23,8 @@ export function DateTimeField({
   mode?: 'date' | 'datetime';
   allowFuture?: boolean;
 }) {
+  const styles = useStyles(makeStyles);
+  const { dark } = useAppTheme();
   const maximumDate = allowFuture ? undefined : new Date();
   const clamp = (d: Date) => (maximumDate && d > maximumDate ? maximumDate : d);
 
@@ -34,6 +37,7 @@ export function DateTimeField({
           mode={mode}
           display="compact"
           locale="de-DE"
+          themeVariant={dark ? 'dark' : 'light'}
           maximumDate={maximumDate}
           minimumDate={minimumDate}
           onValueChange={(_, d) => onChange(d)}
@@ -79,7 +83,7 @@ export function DateTimeField({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   iosRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   label: { fontSize: 14, fontWeight: '600', color: colors.text },
   field: {
@@ -88,7 +92,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     paddingHorizontal: 12,
     paddingVertical: 12,
-    backgroundColor: '#fff',
+    backgroundColor: colors.input,
   },
   value: { fontSize: 15, color: colors.text },
 });

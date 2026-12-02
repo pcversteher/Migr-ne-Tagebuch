@@ -9,12 +9,14 @@ import { getHomeLocation, locateViaGps, saveHomeLocation, setDwdZone } from '@/s
 import { DWD_ZONES, SPLIT_STATES } from '@/services/weather/dwdBiowetter';
 import { searchPlaces, type Place } from '@/services/weather/openMeteo';
 import { ensureDayWeather } from '@/services/weather/weatherSync';
-import { Body, Button, Card, Chip, Field, Muted, Notice, Screen, Section, Title } from '@/ui/components';
+import { Body, Button, Card, Chip, Field, Muted, Notice, Screen, Section, Title, ToggleRow } from '@/ui/components';
+import { useAppTheme } from '@/ui/ThemeProvider';
 import { LockCard } from '@/ui/LockCard';
 import { RemindersCard } from '@/ui/RemindersCard';
 
 export default function SettingsScreen() {
   const { data: loc, reload } = useLoad(getHomeLocation);
+  const { dark, setDark } = useAppTheme();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Place[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -107,6 +109,12 @@ export default function SettingsScreen() {
           </Section>
         </Card>
       ) : null}
+
+      <Card>
+        <Title>Darstellung</Title>
+        <ToggleRow label="Dunkle Ansicht" value={dark} onChange={(v) => setDark(v).catch(() => {})} />
+        <Muted>Schont die Augen bei Lichtempfindlichkeit und im Dunkeln.</Muted>
+      </Card>
 
       <LockCard />
 

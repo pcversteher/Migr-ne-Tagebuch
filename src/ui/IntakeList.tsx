@@ -8,10 +8,12 @@ import type { IntakeWithMed, Medication } from '@/domain/types';
 import { fmt } from '@/lib/dates';
 import { Button, Chip, Field, Muted, Row, SingleChips } from './components';
 import { DateTimeField } from './DateTimeField';
-import { colors } from './theme';
+import type { Palette } from './theme';
+import { useAppTheme, useStyles } from './ThemeProvider';
 
 /** Liste der Einnahmen mit Wirkungsbewertung (gut / mäßig / keine). */
 export function IntakeList({ intakes, onChanged }: { intakes: IntakeWithMed[]; onChanged: () => void }) {
+  const styles = useStyles(makeStyles);
   if (intakes.length === 0) return <Muted>Keine Akutmedikamente eingetragen.</Muted>;
   return (
     <View style={{ gap: 12 }}>
@@ -65,6 +67,7 @@ export function IntakeForm({
   onSaved: () => void;
   defaultTime?: Date;
 }) {
+  const styles = useStyles(makeStyles);
   const [meds, setMeds] = useState<Medication[]>([]);
   const [medId, setMedId] = useState<number | null>(null);
   const [dose, setDose] = useState('');
@@ -123,7 +126,7 @@ export function IntakeForm({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   item: { gap: 6, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   name: { fontSize: 15, fontWeight: '600', color: colors.text, flex: 1 },
   time: { fontSize: 13, color: colors.muted },
