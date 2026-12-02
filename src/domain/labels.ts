@@ -9,6 +9,8 @@ import type {
   OtherSymptom,
   PainLocation,
   PainQuality,
+  ProphylaxisClass,
+  StopReason,
   Trigger,
   VisualHallucination,
 } from './types';
@@ -102,6 +104,25 @@ export const MED_CLASSES: Option<MedicationClass>[] = [
   { value: 'opioid', label: 'Opioid' },
   { value: 'antiemetic', label: 'Mittel gegen Übelkeit' },
   { value: 'other', label: 'Sonstiges' },
+];
+
+export const PROPHYLAXIS_CLASSES: Option<ProphylaxisClass>[] = [
+  { value: 'betablocker', label: 'Betablocker (z. B. Metoprolol, Propranolol)' },
+  { value: 'anticonvulsant', label: 'Antiepileptikum (z. B. Topiramat)' },
+  { value: 'antidepressant', label: 'Antidepressivum (z. B. Amitriptylin)' },
+  { value: 'calciumBlocker', label: 'Calciumantagonist (Flunarizin)' },
+  { value: 'candesartan', label: 'Candesartan' },
+  { value: 'cgrpAntibody', label: 'CGRP-Antikörper (z. B. Erenumab)' },
+  { value: 'gepant', label: 'Gepant (z. B. Atogepant)' },
+  { value: 'botox', label: 'Botulinumtoxin' },
+  { value: 'other', label: 'Sonstiges / Nahrungsergänzung' },
+];
+
+export const STOP_REASONS: Option<StopReason>[] = [
+  { value: 'noEffect', label: 'Keine ausreichende Wirkung' },
+  { value: 'sideEffects', label: 'Nebenwirkungen' },
+  { value: 'goodEffect', label: 'Planmäßig beendet (gute Wirkung)' },
+  { value: 'other', label: 'Anderer Grund' },
 ];
 
 export const MED_EFFECTS: Option<MedicationEffect>[] = [

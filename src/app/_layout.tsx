@@ -6,6 +6,7 @@ import * as Notifications from 'expo-notifications';
 import { getDb } from '@/db/database';
 import { configureNotifications } from '@/services/reminders';
 import { ensureDayWeather, syncPendingWeather } from '@/services/weather/weatherSync';
+import { LockGate } from '@/ui/LockGate';
 import { colors } from '@/ui/theme';
 
 export default function RootLayout() {
@@ -38,7 +39,7 @@ export default function RootLayout() {
   }, []);
 
   return (
-    <>
+    <LockGate>
       <StatusBar style="dark" />
       <Stack
         screenOptions={{
@@ -57,7 +58,9 @@ export default function RootLayout() {
         <Stack.Screen name="questionnaires" options={{ title: 'Fragebögen' }} />
         <Stack.Screen name="questionnaire/[type]" options={{ title: 'Fragebogen' }} />
         <Stack.Screen name="backup" options={{ title: 'Datensicherung' }} />
+        <Stack.Screen name="prophylaxis" options={{ title: 'Dauermedikation' }} />
+        <Stack.Screen name="prophylaxis-edit" options={{ title: 'Dauermedikation', presentation: 'modal' }} />
       </Stack>
-    </>
+    </LockGate>
   );
 }

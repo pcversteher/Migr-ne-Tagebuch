@@ -8,11 +8,14 @@ import {
   LOCATIONS,
   MED_CLASSES,
   MED_EFFECTS,
+  PROPHYLAXIS_CLASSES,
   QUALITIES,
+  STOP_REASONS,
   TRIGGERS,
 } from '@/domain/labels';
 import { gradeLabel, type QuestionnaireResult, type QuestionnaireType } from '@/domain/questionnaires';
 import type { Dataset } from '@/domain/types';
+import type { ProphylaxisWithEval } from './prophylaxisData';
 import { dayKey, fmt, formatDuration, minutesBetween, monthKey } from '@/lib/dates';
 import { num1, pct } from '@/lib/format';
 import type { Bucket } from '@/stats/correlation';
@@ -40,7 +43,26 @@ export function buildReportHtml(
   ds: Dataset,
   createdAt = new Date(),
   questionnaires: Partial<Record<QuestionnaireType, QuestionnaireResult | null>> = {},
+  prophylaxis: ProphylaxisWithEval[] = [],
 ): string {
+  const day = (k: string) => fmt.date(new Date(`${k}T12:00:00`));
+  const pct1 = (v: number | null) => (v == null ? '–' : `${v >= 0 ? '−' : '+'}${Math.abs(Math.round(v))} %`);
+  const prophylaxisHtml = prophylaxis.length
+    ? `<h2>Dauermedikation / Prophylaxe</h2><table><thead><tr><th>Medikament</th><th>Zeitraum</th><th>Kopfschmerztage/30 T. vorher → unter Therapie</th><th>Migränetage/30 T. vorher → unter Therapie</th><th>Veränderung Migränetage</th><th>Nebenwirkungen / Grund</th></tr></thead><tbody>${prophylaxis
+        .map(({ item: p, evaluation: e }) => {
+          const ok = e.status === 'ok' && e.baseline && e.treatment;
+          const cmp = (a?: number, b?: number) => (ok && a != null && b != null ? `${num1(a)} → ${num1(b)}` : '');
+          const note =
+            e.status === 'tooEarly' ? 'zu früh (Einstellphase)' : e.status === 'noBaseline' ? 'keine Ausgangsdaten' : '';
+          return `<tr><td>${esc(p.name)}${p.dose ? ` ${esc(p.dose)}` : ''}<br><span class="small">${esc(labelOf(PROPHYLAXIS_CLASSES, p.drugClass))}</span></td>
+            <td>${day(p.startDate)} – ${p.endDate ? day(p.endDate) : 'laufend'}</td>
+            <td>${cmp(e.baseline?.perMonth.headache, e.treatment?.perMonth.headache) || note}</td>
+            <td>${cmp(e.baseline?.perMonth.migraine, e.treatment?.perMonth.migraine)}</td>
+            <td>${ok ? `${pct1(e.migraineReduction)}${e.responder ? ' (≥ 50 %)' : ''}` : ''}</td>
+            <td>${esc([p.sideEffects, p.endDate && p.stopReason ? labelOf(STOP_REASONS, p.stopReason) : ''].filter(Boolean).join('; '))}</td></tr>`;
+        })
+        .join('')}</tbody></table><p class="small">Vergleich: bis zu 90 Tage vor Beginn gegenüber der Zeit unter Therapie nach 4 Wochen Einstellphase (letzte bis zu 90 Tage).</p>`
+    : '';
   const qRows = (['midas', 'hit6'] as const)
     .map((t) => questionnaires[t])
     .filter((q): q is QuestionnaireResult => !!q)
@@ -180,7 +202,9 @@ export function buildReportHtml(
 
 ${questionnaireHtml}
 
-<h2>Medikamente</h2>
+${prophylaxisHtml}
+
+<h2>Akutmedikamente</h2>
 ${overuse}
 ${eff}
 

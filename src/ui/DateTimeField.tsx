@@ -3,19 +3,27 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { fmt } from '@/lib/dates';
 import { colors, radius } from './theme';
 
-/** Datum + Uhrzeit wählen (z. B. zum Nachtragen). Zukunft ist nicht erlaubt. */
+/**
+ * Datum + Uhrzeit (mode „datetime“) oder nur Datum (mode „date“) wählen.
+ * Zukunft ist nicht erlaubt, außer allowFuture ist gesetzt.
+ */
 export function DateTimeField({
   label,
   value,
   onChange,
   minimumDate,
+  mode = 'datetime',
+  allowFuture = false,
 }: {
   label: string;
   value: Date;
   onChange: (d: Date) => void;
   minimumDate?: Date;
+  mode?: 'date' | 'datetime';
+  allowFuture?: boolean;
 }) {
-  const maximumDate = new Date();
+  const maximumDate = allowFuture ? undefined : new Date();
+  const clamp = (d: Date) => (maximumDate && d > maximumDate ? maximumDate : d);
 
   if (Platform.OS === 'ios') {
     return (
@@ -23,7 +31,7 @@ export function DateTimeField({
         <Text style={styles.label}>{label}</Text>
         <DateTimePicker
           value={value}
-          mode="datetime"
+          mode={mode}
           display="compact"
           locale="de-DE"
           maximumDate={maximumDate}
@@ -41,6 +49,10 @@ export function DateTimeField({
       maximumDate,
       minimumDate,
       onValueChange: (_, date) => {
+        if (mode === 'date') {
+          onChange(clamp(date));
+          return;
+        }
         DateTimePickerAndroid.open({
           value: date,
           mode: 'time',
@@ -48,7 +60,7 @@ export function DateTimeField({
           onValueChange: (_e, time) => {
             const next = new Date(date);
             next.setHours(time.getHours(), time.getMinutes(), 0, 0);
-            onChange(next > new Date() ? new Date() : next);
+            onChange(clamp(next));
           },
         });
       },
@@ -59,7 +71,9 @@ export function DateTimeField({
     <View style={{ gap: 4 }}>
       <Text style={styles.label}>{label}</Text>
       <Pressable accessibilityRole="button" onPress={openAndroid} style={styles.field}>
-        <Text style={styles.value}>{fmt.dateTime(value.toISOString())} Uhr</Text>
+        <Text style={styles.value}>
+          {mode === 'date' ? fmt.date(value) : `${fmt.dateTime(value.toISOString())} Uhr`}
+        </Text>
       </Pressable>
     </View>
   );

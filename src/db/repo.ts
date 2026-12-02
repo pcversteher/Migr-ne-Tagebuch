@@ -9,6 +9,7 @@ import type {
   Medication,
   MedicationEffect,
   MedicationIntake,
+  Prophylaxis,
   SymptomEntry,
   WeatherSnapshot,
   WeatherTargetType,
@@ -529,8 +530,69 @@ export async function deleteAllData() {
   await db.execAsync(`
     DELETE FROM symptom_entries; DELETE FROM medication_intakes; DELETE FROM episodes;
     DELETE FROM day_logs; DELETE FROM weather_snapshots; DELETE FROM medications;
-    DELETE FROM questionnaires;
+    DELETE FROM questionnaires; DELETE FROM prophylaxis;
   `);
+}
+
+// ---------- Dauermedikation / Prophylaxe ----------
+
+const toProphylaxis = (r: Row): Prophylaxis => ({
+  id: r.id,
+  name: r.name,
+  drugClass: r.drug_class,
+  dose: r.dose ?? '',
+  startDate: r.start_date,
+  endDate: r.end_date ?? null,
+  stopReason: r.stop_reason ?? null,
+  sideEffects: r.side_effects ?? '',
+  note: r.note ?? '',
+});
+
+export async function listProphylaxis(): Promise<Prophylaxis[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<Row>('SELECT * FROM prophylaxis ORDER BY start_date DESC');
+  return rows.map(toProphylaxis);
+}
+
+export async function getProphylaxis(id: number): Promise<Prophylaxis | null> {
+  const db = await getDb();
+  const r = await db.getFirstAsync<Row>('SELECT * FROM prophylaxis WHERE id = ?', id);
+  return r ? toProphylaxis(r) : null;
+}
+
+export async function saveProphylaxis(p: Omit<Prophylaxis, 'id'>, id?: number): Promise<number> {
+  const db = await getDb();
+  const params = [p.name, p.drugClass, p.dose, p.startDate, p.endDate, p.endDate ? p.stopReason : null, p.sideEffects, p.note];
+  if (id) {
+    await db.runAsync(
+      'UPDATE prophylaxis SET name=?, drug_class=?, dose=?, start_date=?, end_date=?, stop_reason=?, side_effects=?, note=? WHERE id=?',
+      ...params,
+      id,
+    );
+    return id;
+  }
+  const r = await db.runAsync(
+    'INSERT INTO prophylaxis (name, drug_class, dose, start_date, end_date, stop_reason, side_effects, note) VALUES (?,?,?,?,?,?,?,?)',
+    ...params,
+  );
+  return r.lastInsertRowId;
+}
+
+export async function deleteProphylaxis(id: number) {
+  const db = await getDb();
+  await db.runAsync('DELETE FROM prophylaxis WHERE id = ?', id);
+}
+
+/** Erster Tag, an dem überhaupt etwas erfasst wurde (Beginn der Aufzeichnung). */
+export async function firstRecordedDay(): Promise<string | null> {
+  const db = await getDb();
+  const r = await db.getFirstAsync<{ d: string | null }>(
+    `SELECT MIN(d) AS d FROM (
+       SELECT MIN(substr(start_at, 1, 10)) AS d FROM episodes
+       UNION ALL SELECT MIN(date) FROM day_logs
+       UNION ALL SELECT MIN(substr(taken_at, 1, 10)) FROM medication_intakes)`,
+  );
+  return r?.d ?? null;
 }
 
 // ---------- Fragebögen ----------

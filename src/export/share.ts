@@ -4,6 +4,7 @@ import * as Sharing from 'expo-sharing';
 import { format } from 'date-fns';
 import { buildReportHtml } from './buildReport';
 import { buildCsv } from './csv';
+import { loadProphylaxisEvaluations } from './prophylaxisData';
 import { loadRange } from './report';
 
 async function ensureSharing() {
@@ -13,9 +14,9 @@ async function ensureSharing() {
 /** Erstellt den Arztbericht als PDF und öffnet den Teilen-Dialog. */
 export async function sharePdfReport(days: number) {
   await ensureSharing();
-  const { ds, summary, questionnaires } = await loadRange(days);
+  const [{ ds, summary, questionnaires }, prophylaxis] = await Promise.all([loadRange(days), loadProphylaxisEvaluations()]);
   const { uri } = await Print.printToFileAsync({
-    html: buildReportHtml(summary, ds, new Date(), questionnaires),
+    html: buildReportHtml(summary, ds, new Date(), questionnaires, prophylaxis),
     width: 595,
     height: 842,
   });

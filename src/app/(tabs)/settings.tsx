@@ -10,6 +10,7 @@ import { DWD_ZONES, SPLIT_STATES } from '@/services/weather/dwdBiowetter';
 import { searchPlaces, type Place } from '@/services/weather/openMeteo';
 import { ensureDayWeather } from '@/services/weather/weatherSync';
 import { Body, Button, Card, Chip, Field, Muted, Notice, Screen, Section, Title } from '@/ui/components';
+import { LockCard } from '@/ui/LockCard';
 import { RemindersCard } from '@/ui/RemindersCard';
 
 export default function SettingsScreen() {
@@ -107,11 +108,14 @@ export default function SettingsScreen() {
         </Card>
       ) : null}
 
+      <LockCard />
+
       <RemindersCard />
 
       <Card>
         <Title>Medikamente</Title>
-        <Button title="Medikamente verwalten" variant="secondary" onPress={() => router.push('/medications')} />
+        <Button title="Akutmedikamente verwalten" variant="secondary" onPress={() => router.push('/medications')} />
+        <Button title="Dauermedikation / Prophylaxe" variant="secondary" onPress={() => router.push('/prophylaxis')} />
       </Card>
 
       <Card>

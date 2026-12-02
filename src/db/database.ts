@@ -110,6 +110,20 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX IF NOT EXISTS idx_questionnaires_type ON questionnaires(type, completed_at);
   `,
+  // v4: Dauermedikation / Prophylaxe
+  `
+  CREATE TABLE IF NOT EXISTS prophylaxis (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    drug_class TEXT NOT NULL,
+    dose TEXT NOT NULL DEFAULT '',
+    start_date TEXT NOT NULL,
+    end_date TEXT,
+    stop_reason TEXT,
+    side_effects TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT ''
+  );
+  `,
 ];
 
 /** Alle Tabellen mit Nutzerdaten (für Datensicherung / Löschen). */
@@ -122,6 +136,7 @@ export const DATA_TABLES = [
   'weather_snapshots',
   'settings',
   'questionnaires',
+  'prophylaxis',
 ] as const;
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

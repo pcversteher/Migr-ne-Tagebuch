@@ -4,6 +4,7 @@ import { checkPassword, MIN_PASSWORD_LENGTH } from '@/services/backup/format';
 import { createAndShareBackup, decryptBackup, pickBackup, restoreBackup, type PickedBackup } from '@/services/backup/backup';
 import { fmt } from '@/lib/dates';
 import { Body, Button, Card, Field, Muted, Notice, Screen, Title } from '@/ui/components';
+import { useLockGate } from '@/ui/LockGate';
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -15,6 +16,7 @@ export default function BackupScreen() {
   const [picked, setPicked] = useState<PickedBackup | null>(null);
   const [restorePw, setRestorePw] = useState('');
   const [restoring, setRestoring] = useState(false);
+  const { refresh: refreshLock } = useLockGate();
 
   const create = async () => {
     const problem = checkPassword(pw, pw2);
@@ -66,6 +68,7 @@ export default function BackupScreen() {
               setRestoring(true);
               try {
                 const r = await restoreBackup(payload);
+                await refreshLock();
                 setPicked(null);
                 setRestorePw('');
                 Alert.alert('Wiederhergestellt', `${r.rows} Datensätze wurden eingespielt.`);

@@ -203,6 +203,12 @@ export default function StatsScreen() {
           </Card>
 
           <Card>
+            <Title>Dauermedikation / Prophylaxe</Title>
+            <Muted>Vergleich der Kopfschmerz- und Migränetage vor und unter einer vorbeugenden Therapie.</Muted>
+            <Button title="Dauermedikation öffnen" variant="secondary" onPress={() => router.push('/prophylaxis')} />
+          </Card>
+
+          <Card>
             <Title>Fragebögen (MIDAS, HIT-6)</Title>
             {data?.questionnaires.midas ? (
               <Muted>

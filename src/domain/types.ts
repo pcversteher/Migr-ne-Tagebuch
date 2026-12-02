@@ -136,6 +136,33 @@ export interface IntakeWithMed extends MedicationIntake {
   medClass: MedicationClass;
 }
 
+export type ProphylaxisClass =
+  | 'betablocker'
+  | 'anticonvulsant'
+  | 'antidepressant'
+  | 'calciumBlocker'
+  | 'cgrpAntibody'
+  | 'gepant'
+  | 'botox'
+  | 'candesartan'
+  | 'other';
+
+export type StopReason = 'noEffect' | 'sideEffects' | 'goodEffect' | 'other';
+
+/** Vorbeugende Dauermedikation mit Zeitraum, z. B. Betablocker oder CGRP-Antikörper. */
+export interface Prophylaxis {
+  id: number;
+  name: string;
+  drugClass: ProphylaxisClass;
+  dose: string;
+  /** Kalendertag "yyyy-MM-dd" */
+  startDate: string;
+  endDate: string | null;
+  stopReason: StopReason | null;
+  sideEffects: string;
+  note: string;
+}
+
 export interface DayLog {
   date: string;
   triggers: Trigger[];
