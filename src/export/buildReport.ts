@@ -19,6 +19,7 @@ import type { ProphylaxisWithEval } from './prophylaxisData';
 import { dayKey, fmt, formatDuration, minutesBetween, monthKey } from '@/lib/dates';
 import { num1, pct } from '@/lib/format';
 import type { Bucket } from '@/stats/correlation';
+import { compareSummaries, formatCompare } from '@/stats/compare';
 import type { Summary } from '@/stats/summary';
 
 const esc = (s: string) =>
@@ -44,7 +45,13 @@ export function buildReportHtml(
   createdAt = new Date(),
   questionnaires: Partial<Record<QuestionnaireType, QuestionnaireResult | null>> = {},
   prophylaxis: ProphylaxisWithEval[] = [],
+  previous: Summary | null = null,
 ): string {
+  const compareHtml = previous
+    ? `<h2>Vergleich mit dem Zeitraum davor</h2><p class="small">${fmt.date(new Date(`${previous.fromDay}T12:00:00`))} – ${fmt.date(new Date(`${previous.toDay}T12:00:00`))} → aktueller Zeitraum</p><table><tbody>${compareSummaries(s, previous)
+        .map((r) => `<tr><td>${esc(r.label)}</td><td>${esc(formatCompare(r))}</td></tr>`)
+        .join('')}</tbody></table>`
+    : '';
   const day = (k: string) => fmt.date(new Date(`${k}T12:00:00`));
   const pct1 = (v: number | null) => (v == null ? '–' : `${v >= 0 ? '−' : '+'}${Math.abs(Math.round(v))} %`);
   const prophylaxisHtml = prophylaxis.length
@@ -199,6 +206,8 @@ export function buildReportHtml(
   <div><b>${s.migraineFeatureAttacks}</b>Attacken mit Migräne-Merkmalen*</div>
 </div>
 <p class="small">* Schmerzcharakter und Begleitsymptome entsprechen ICHD-3 Kriterien C und D. Rein dokumentarisch, keine Diagnose.</p>
+
+${compareHtml}
 
 ${questionnaireHtml}
 

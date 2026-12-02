@@ -1,18 +1,24 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { router } from 'expo-router';
 import { labelOf, MED_CLASSES } from '@/domain/labels';
 import { shareCsv, sharePdfReport } from '@/export/share';
-import { loadRange } from '@/export/report';
-import { fmt, formatDuration } from '@/lib/dates';
+import { getSetting, setSetting } from '@/db/repo';
+import { loadPeriod, type RangeSpec } from '@/export/report';
+import { dayKey, fmt, formatDuration, parseDayKey } from '@/lib/dates';
 import { num1, pct } from '@/lib/format';
 import { useLoad } from '@/lib/useLoad';
+import { compareSummaries, formatCompare, periodLength, type Period } from '@/stats/compare';
 import type { Bucket } from '@/stats/correlation';
 import { HBarList, PainPressureStrip, VBarChart } from '@/ui/Charts';
 import { Body, Button, Card, Chip, Muted, Notice, Row, Screen, Section, Stat, Title } from '@/ui/components';
+import { DateTimeField } from '@/ui/DateTimeField';
 import { useAppTheme } from '@/ui/ThemeProvider';
 
 const RANGES = [30, 90, 180, 365];
+const CUSTOM_KEY = 'reportPeriod';
+
+const dayLabel = (k: string) => fmt.date(parseDayKey(k));
 
 const OVERUSE_TEXT = {
   tenDay: 'Triptane / Ergotamine / Kombinationspräparate / Opioide',
@@ -31,16 +37,38 @@ const rateBars = (buckets: Bucket[]) =>
 
 export default function StatsScreen() {
   const { colors } = useAppTheme();
-  const [range, setRange] = useState(90);
+  const [range, setRange] = useState<number | 'custom'>(90);
+  const [custom, setCustom] = useState<Period>(() => {
+    const today = dayKey(new Date());
+    return { fromDay: dayKey(new Date(Date.now() - 89 * 86400_000)), toDay: today };
+  });
   const [busy, setBusy] = useState<'pdf' | 'csv' | null>(null);
-  const { data } = useLoad(() => loadRange(range), [range]);
+
+  // Eigener Zeitraum: Beginn merken (z. B. letzter Arzttermin), Ende ist standardmäßig heute
+  useEffect(() => {
+    getSetting<{ fromDay?: string } | null>(CUSTOM_KEY, null)
+      .then((p) => p?.fromDay && setCustom((c) => ({ ...c, fromDay: p.fromDay! })))
+      .catch(() => {});
+  }, []);
+  const changeCustom = (patch: Partial<Period>) => {
+    const next = { ...custom, ...patch };
+    if (next.toDay < next.fromDay) next.toDay = next.fromDay;
+    setCustom(next);
+    setSetting(CUSTOM_KEY, { fromDay: next.fromDay }).catch(() => {});
+  };
+
+  const spec: RangeSpec = range === 'custom' ? custom : range;
+  const specKey = range === 'custom' ? `${custom.fromDay}_${custom.toDay}` : String(range);
+  const { data } = useLoad(() => loadPeriod(spec), [specKey]);
   const s = data?.summary;
+  const prev = data?.previous ?? null;
+  const days = range === 'custom' ? periodLength(custom) : range;
 
   const run = async (kind: 'pdf' | 'csv') => {
     setBusy(kind);
     try {
-      if (kind === 'pdf') await sharePdfReport(range);
-      else await shareCsv(range);
+      if (kind === 'pdf') await sharePdfReport(spec);
+      else await shareCsv(spec);
     } catch (e) {
       Alert.alert('Export fehlgeschlagen', e instanceof Error ? e.message : String(e));
     } finally {
@@ -54,14 +82,40 @@ export default function StatsScreen() {
         {RANGES.map((r) => (
           <Chip key={r} label={`${r} Tage`} selected={range === r} onPress={() => setRange(r)} />
         ))}
+        <Chip label="Eigener Zeitraum" selected={range === 'custom'} onPress={() => setRange('custom')} />
       </Row>
+
+      {range === 'custom' ? (
+        <Card>
+          <DateTimeField
+            label="Von"
+            mode="date"
+            value={parseDayKey(custom.fromDay)}
+            onChange={(d) => changeCustom({ fromDay: dayKey(d) })}
+          />
+          <DateTimeField
+            label="Bis"
+            mode="date"
+            value={parseDayKey(custom.toDay)}
+            minimumDate={parseDayKey(custom.fromDay)}
+            onChange={(d) => changeCustom({ toDay: dayKey(d) })}
+          />
+          <Muted>
+            {periodLength(custom)} Tage. Tipp: Setze „Von“ auf deinen letzten Arzttermin – die App merkt sich das Datum.
+          </Muted>
+        </Card>
+      ) : null}
 
       {!s ? (
         <Muted>Wird berechnet …</Muted>
       ) : (
         <>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            <Stat label="Kopfschmerztage" value={String(s.headacheDays)} sub={`von ${s.totalDays} Tagen`} />
+            <Stat
+              label="Kopfschmerztage"
+              value={String(s.headacheDays)}
+              sub={`von ${s.totalDays} Tagen${prev ? ` · davor ${prev.headacheDays}` : ''}`}
+            />
             <Stat label="Migränetage" value={String(s.migraineDays)} sub={`${s.migraineLikeDays} mit Migräne-Merkmalen`} />
             <Stat label="Attacken" value={String(s.attacks)} />
             <Stat label="Tage mit Akutmedikation" value={String(s.acuteMedDays)} />
@@ -86,6 +140,33 @@ export default function StatsScreen() {
               {'\n'}Bitte mit deiner Ärztin / deinem Arzt besprechen. Häufige Einnahme von Akutmedikamenten kann selbst Kopfschmerzen
               verursachen.
             </Notice>
+          ) : null}
+
+          {prev ? (
+            <Card>
+              <Title>Vergleich mit dem Zeitraum davor</Title>
+              <Muted>
+                {dayLabel(prev.fromDay)} – {dayLabel(prev.toDay)} → {dayLabel(s.fromDay)} – {dayLabel(s.toDay)}
+              </Muted>
+              {compareSummaries(s, prev).map((r) => (
+                <Row key={r.label} style={{ justifyContent: 'space-between' }}>
+                  <Body>{r.label}</Body>
+                  <Body
+                    style={{
+                      fontWeight: '600',
+                      color:
+                        r.change == null || Math.abs(r.change) < 10
+                          ? colors.text
+                          : (r.change < 0) === r.lowerIsBetter
+                            ? colors.success
+                            : colors.danger,
+                    }}
+                  >
+                    {formatCompare(r)}
+                  </Body>
+                </Row>
+              ))}
+            </Card>
           ) : null}
 
           <Card>
@@ -228,7 +309,12 @@ export default function StatsScreen() {
             <Title>Für den Arzttermin</Title>
             <Button title="PDF-Bericht teilen" onPress={() => run('pdf')} loading={busy === 'pdf'} />
             <Button title="Rohdaten als CSV" variant="secondary" onPress={() => run('csv')} loading={busy === 'csv'} />
-            <Muted>Bericht und Export umfassen die letzten {range} Tage.</Muted>
+            <Muted>
+              {range === 'custom'
+                ? `Bericht und Export umfassen ${dayLabel(custom.fromDay)} – ${dayLabel(custom.toDay)}.`
+                : `Bericht und Export umfassen die letzten ${days} Tage.`}
+              {prev ? ' Der Bericht enthält auch den Vergleich mit dem Zeitraum davor.' : ''}
+            </Muted>
           </Card>
         </>
       )}
