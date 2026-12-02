@@ -245,7 +245,7 @@ export default function EntryScreen() {
 
       {!entryId ? (
         <Card>
-          <Section title="Akutmedikament jetzt genommen?" hint="Die Wirkung fragt die App nach 2 Stunden ab.">
+          <Section title="Akutmedikament jetzt genommen?" hint="Nach 2 Stunden fragt die App auf der Startseite nach der Wirkung – auf Wunsch auch per Benachrichtigung (Einstellungen).">
             {meds.length ? (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {meds.map((m) => (

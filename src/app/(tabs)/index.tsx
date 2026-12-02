@@ -1,4 +1,6 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { AppState } from 'react-native';
+import * as Notifications from 'expo-notifications';
 import { router, useFocusEffect } from 'expo-router';
 import { endOfDay, startOfDay } from 'date-fns';
 import {
@@ -8,10 +10,12 @@ import {
   getOpenEpisode,
   getWeather,
   listEntries,
+  listIntakes,
   listIntakesAwaitingEffect,
   saveEntry,
 } from '@/db/repo';
 import { backupDue } from '@/domain/backupSchedule';
+import { EFFECT_DELAY_MS, isEffectReminderId, nextEffectDue } from '@/domain/effectReminders';
 import { labelsOf, TRIGGERS } from '@/domain/labels';
 import { dayKey, formatDuration, fmt, minutesBetween } from '@/lib/dates';
 import { useLoad } from '@/lib/useLoad';
@@ -33,17 +37,47 @@ export default function TodayScreen() {
 
   const { data, reload } = useLoad(async () => {
     const now = new Date();
-    const [open, entries, awaiting, dayLog, lastBackupAt, firstDay] = await Promise.all([
+    const [open, entries, awaiting, recent, dayLog, lastBackupAt, firstDay] = await Promise.all([
       getOpenEpisode(),
       listEntries(startOfDay(now).toISOString(), endOfDay(now).toISOString()),
       listIntakesAwaitingEffect(),
+      listIntakes(new Date(now.getTime() - EFFECT_DELAY_MS).toISOString(), now.toISOString()),
       getDayLog(dayKey(now)),
       getLastBackupAt(),
       firstRecordedDay(),
     ]);
     const weather = await Promise.all(entries.map((e) => getWeather('entry', String(e.id))));
-    return { open, entries, awaiting, dayLog, weather, backup: backupDue(lastBackupAt, firstDay, now) };
+    return {
+      open,
+      entries,
+      awaiting,
+      nextDue: nextEffectDue(recent, now),
+      dayLog,
+      weather,
+      backup: backupDue(lastBackupAt, firstDay, now),
+    };
   });
+
+  // Die Frage nach der Wirkung soll auch erscheinen, wenn die Startseite schon offen ist:
+  // beim Zurückkehren in die App, bei eingehender Wirkungs-Erinnerung und sobald eine Einnahme 2 h alt ist.
+  useEffect(() => {
+    const app = AppState.addEventListener('change', (st) => st === 'active' && reload());
+    const note = Notifications.addNotificationReceivedListener((n) => {
+      if (isEffectReminderId(n.request.identifier)) reload();
+    });
+    return () => {
+      app.remove();
+      note.remove();
+    };
+  }, [reload]);
+
+  const nextDue = data?.nextDue?.getTime() ?? null;
+  useEffect(() => {
+    if (nextDue == null) return;
+    // setTimeout verträgt höchstens ~24 Tage; hier sind es maximal 2 Stunden
+    const t = setTimeout(reload, Math.max(0, nextDue - Date.now()) + 1000);
+    return () => clearTimeout(t);
+  }, [nextDue, reload]);
 
   useFocusEffect(
     useCallback(() => {

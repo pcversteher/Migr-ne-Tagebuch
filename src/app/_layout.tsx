@@ -4,7 +4,13 @@ import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
 import { getDb } from '@/db/database';
-import { configureNotifications, getReminderSettings, scheduleBackupReminder } from '@/services/reminders';
+import { onEpisodesChanged } from '@/lib/changes';
+import {
+  configureNotifications,
+  getReminderSettings,
+  scheduleBackupReminder,
+  syncEffectReminders,
+} from '@/services/reminders';
 import { setupQuickActions } from '@/services/quickActions';
 import { checkWeatherWarning, syncWeatherTask } from '@/services/weatherWarning';
 import { ensureDayWeather, syncPendingWeather } from '@/services/weather/weatherSync';
@@ -25,11 +31,18 @@ export default function RootLayout() {
           await checkWeatherWarning();
         })
         .catch(() => {});
+      // Wirkungsabfragen mit den gespeicherten Einnahmen abgleichen
+      syncEffectReminders().catch(() => {});
     };
     kick();
     // Beim Zurückkehren in die App offene Wetterabrufe nachholen (z. B. nach Flugmodus)
     const sub = AppState.addEventListener('change', (s) => s === 'active' && kick());
-    return () => sub.remove();
+    // Attacke gelöscht, Daten wiederhergestellt …: verwaiste Wirkungsabfragen entfernen
+    const off = onEpisodesChanged(() => syncEffectReminders().catch(() => {}));
+    return () => {
+      sub.remove();
+      off();
+    };
   }, []);
 
   // Antippen einer Erinnerung öffnet die passende Seite

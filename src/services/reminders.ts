@@ -1,7 +1,14 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import { firstRecordedDay, getSetting, setSetting } from '@/db/repo';
+import { firstRecordedDay, getSetting, listIntakes, setSetting } from '@/db/repo';
 import { nextBackupReminder } from '@/domain/backupSchedule';
+import {
+  EFFECT_DELAY_MS,
+  effectReminderDate,
+  effectReminderId,
+  isEffectReminderId,
+  planEffectReminders,
+} from '@/domain/effectReminders';
 
 // Lokale Erinnerungen (funktionieren auch in Expo Go, kein Server nötig):
 // – täglich zur gewählten Uhrzeit: Tagebuch ausfüllen
@@ -38,7 +45,6 @@ const BACKUP_ID = 'backup-due';
 const BACKUP_KEY = 'backupStatus';
 const CHANNEL = 'reminders';
 export const REMINDER_CHANNEL = CHANNEL;
-const intakeId = (id: number) => `intake-${id}`;
 
 export async function getReminderSettings(): Promise<ReminderSettings> {
   // Ältere Versionen kannten nicht alle Schalter
@@ -102,7 +108,7 @@ export async function saveReminderSettings(next: ReminderSettings): Promise<Remi
       },
     });
   }
-  if (!next.effectEnabled) await cancelAllIntakeReminders();
+  await syncEffectReminders(next).catch(() => {});
   await scheduleBackupReminder(next);
   return next;
 }
@@ -141,34 +147,73 @@ export async function scheduleBackupReminder(settings?: ReminderSettings) {
   });
 }
 
+// ---------- Wirkungsabfrage ----------
+
+/**
+ * Android 12+: Ohne die Erlaubnis für genaue Wecker verschiebt das System geplante
+ * Benachrichtigungen beliebig (im Energiesparmodus um Stunden). Ab Android 14 ist sie
+ * bei neu installierten Apps standardmäßig aus. Liefert true, wenn genaue Zeiten möglich sind.
+ */
+export async function exactAlarmsAllowed(): Promise<boolean> {
+  if (Platform.OS !== 'android') return true;
+  try {
+    return (await Notifications.getExactAlarmPermissionsAsync()).granted;
+  } catch {
+    return true;
+  }
+}
+
+/** Öffnet die Systemeinstellung „Wecker und Erinnerungen“; liefert, ob danach erlaubt. */
+export async function requestExactAlarms(): Promise<boolean> {
+  if (Platform.OS !== 'android') return true;
+  try {
+    return (await Notifications.requestExactAlarmPermissionsAsync()).granted;
+  } catch {
+    return false;
+  }
+}
+
+async function scheduleEffect(id: string, medName: string, date: Date) {
+  await Notifications.scheduleNotificationAsync({
+    identifier: id,
+    content: {
+      title: 'Wie hat das Medikament gewirkt?',
+      body: `${medName}: Bitte bewerte die Wirkung (gut / mäßig / keine).`,
+      data: { url: '/' },
+    },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId: CHANNEL },
+  });
+}
+
 /** Plant die Wirkungsabfrage 2 Stunden nach der Einnahme (falls aktiviert und noch in der Zukunft). */
 export async function scheduleEffectReminder(id: number, medName: string, takenAt: string) {
   try {
     const settings = await getReminderSettings();
     if (!settings.effectEnabled) return;
-    const date = new Date(new Date(takenAt).getTime() + 2 * 3600_000);
-    if (date.getTime() <= Date.now() + 60_000) return;
-    await Notifications.scheduleNotificationAsync({
-      identifier: intakeId(id),
-      content: {
-        title: 'Wie hat das Medikament gewirkt?',
-        body: `${medName}: Bitte bewerte die Wirkung (gut / mäßig / keine).`,
-        data: { url: '/' },
-      },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId: CHANNEL },
-    });
+    const date = effectReminderDate(takenAt, new Date());
+    if (!date) return;
+    await scheduleEffect(effectReminderId(id), medName, date);
   } catch {
     // Erinnerung ist ein Komfort – Speichern der Einnahme darf daran nicht scheitern.
   }
 }
 
 export async function cancelEffectReminder(id: number) {
-  await Notifications.cancelScheduledNotificationAsync(intakeId(id)).catch(() => {});
+  await Notifications.cancelScheduledNotificationAsync(effectReminderId(id)).catch(() => {});
 }
 
-async function cancelAllIntakeReminders() {
-  const all = await Notifications.getAllScheduledNotificationsAsync();
-  await Promise.all(
-    all.filter((n) => n.identifier.startsWith('intake-')).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
-  );
+/**
+ * Gleicht die geplanten Wirkungsabfragen mit der Datenbank ab: plant fehlende nach
+ * (z. B. nach dem Einschalten oder einer Wiederherstellung) und entfernt die für gelöschte
+ * oder schon bewertete Einnahmen (z. B. wenn eine ganze Attacke gelöscht wurde).
+ */
+export async function syncEffectReminders(settings?: ReminderSettings, now = new Date()) {
+  const s = settings ?? (await getReminderSettings());
+  const scheduled = (await Notifications.getAllScheduledNotificationsAsync()).map((n) => n.identifier);
+  const intakes = s.effectEnabled
+    ? await listIntakes(new Date(now.getTime() - EFFECT_DELAY_MS).toISOString(), now.toISOString())
+    : [];
+  const plan = planEffectReminders(s.effectEnabled, intakes, scheduled.filter(isEffectReminderId), now);
+  await Promise.all(plan.cancel.map((id) => Notifications.cancelScheduledNotificationAsync(id).catch(() => {})));
+  for (const r of plan.schedule) await scheduleEffect(r.id, r.medName, r.date).catch(() => {});
 }

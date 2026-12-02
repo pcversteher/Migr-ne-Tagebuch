@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert, AppState, View } from 'react-native';
 import {
   DEFAULT_REMINDERS,
+  exactAlarmsAllowed,
   getReminderSettings,
+  requestExactAlarms,
   saveReminderSettings,
   type ReminderSettings,
 } from '@/services/reminders';
 import { checkWeatherWarning, syncWeatherTask } from '@/services/weatherWarning';
-import { Card, Chip, Muted, Section, SingleChips, Title, ToggleRow } from './components';
+import { Button, Card, Chip, Muted, Notice, Section, SingleChips, Title, ToggleRow } from './components';
 
 const HOURS = [7, 8, 12, 18, 19, 20, 21, 22];
 const MINUTES = [0, 15, 30, 45];
@@ -16,16 +18,33 @@ const pad = (n: number) => String(n).padStart(2, '0');
 
 export function RemindersCard() {
   const [s, setS] = useState<ReminderSettings>(DEFAULT_REMINDERS);
+  const [exact, setExact] = useState(true);
 
   useEffect(() => {
     getReminderSettings().then(setS);
+    exactAlarmsAllowed().then(setExact);
+    // Nach der Rückkehr aus den Systemeinstellungen neu prüfen
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && exactAlarmsAllowed().then(setExact));
+    return () => sub.remove();
   }, []);
+
+  const allowExact = async () => setExact(await requestExactAlarms());
 
   const update = async (patch: Partial<ReminderSettings>) => {
     const next = { ...s, ...patch };
     setS(next);
     try {
       await saveReminderSettings(next);
+      if (patch.effectEnabled && !(await exactAlarmsAllowed())) {
+        Alert.alert(
+          'Genaue Uhrzeit erlauben',
+          'Damit die Frage nach der Wirkung pünktlich nach 2 Stunden kommt, braucht die App die Erlaubnis „Wecker und Erinnerungen“. Ohne sie kann Android die Benachrichtigung um Stunden verschieben.',
+          [
+            { text: 'Später', style: 'cancel' },
+            { text: 'Erlauben', onPress: () => void allowExact() },
+          ],
+        );
+      }
       if ('weatherEnabled' in patch || 'weatherHour' in patch || 'weatherThreshold' in patch) {
         await syncWeatherTask(next.weatherEnabled);
         checkWeatherWarning().catch(() => {});
@@ -61,6 +80,15 @@ export function RemindersCard() {
         value={s.effectEnabled}
         onChange={(v) => update({ effectEnabled: v })}
       />
+      {s.effectEnabled && !exact ? (
+        <>
+          <Notice>
+            Android darf die Erinnerung gerade nur ungefähr zustellen – sie kann sich um Stunden verspäten. Erlaube „Wecker
+            und Erinnerungen“, damit sie pünktlich kommt.
+          </Notice>
+          <Button title="Genaue Uhrzeit erlauben" variant="secondary" onPress={allowExact} />
+        </>
+      ) : null}
       <ToggleRow
         label="Am Vorabend vor Wetterreiz warnen (Luftdruck, Temperatur, Wind, DWD-Biowetter)"
         value={s.weatherEnabled}
