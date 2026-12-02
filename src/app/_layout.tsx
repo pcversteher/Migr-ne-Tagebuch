@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
 import { getDb } from '@/db/database';
 import { configureNotifications, getReminderSettings, scheduleBackupReminder } from '@/services/reminders';
+import { setupQuickActions } from '@/services/quickActions';
 import { checkWeatherWarning, syncWeatherTask } from '@/services/weatherWarning';
 import { ensureDayWeather, syncPendingWeather } from '@/services/weather/weatherSync';
 import { LockGate } from '@/ui/LockGate';
@@ -34,6 +35,7 @@ export default function RootLayout() {
   // Antippen einer Erinnerung öffnet die passende Seite
   useEffect(() => {
     configureNotifications().catch(() => {});
+    setupQuickActions();
     // Fälligkeit der Datensicherung bei jedem Start neu berechnen
     scheduleBackupReminder().catch(() => {});
     const open = (response: Notifications.NotificationResponse | null) => {
@@ -76,6 +78,7 @@ function RootStack() {
         <Stack.Screen name="episode/[id]" options={{ title: 'Attacke' }} />
         <Stack.Screen name="day/[date]" options={{ title: 'Tag' }} />
         <Stack.Screen name="medications" options={{ title: 'Medikamente' }} />
+        <Stack.Screen name="intake" options={{ title: 'Medikament genommen', presentation: 'modal' }} />
         <Stack.Screen name="questionnaires" options={{ title: 'Fragebögen' }} />
         <Stack.Screen name="questionnaire/[type]" options={{ title: 'Fragebogen' }} />
         <Stack.Screen name="backup" options={{ title: 'Datensicherung' }} />

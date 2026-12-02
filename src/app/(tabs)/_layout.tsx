@@ -1,5 +1,8 @@
+import { useEffect } from 'react';
 import { Text, type ColorValue } from 'react-native';
-import { Tabs } from 'expo-router';
+import { router, Tabs } from 'expo-router';
+import { getOpenEpisode } from '@/db/repo';
+import { listenQuickActions } from '@/services/quickActions';
 import { useAppTheme } from '@/ui/ThemeProvider';
 
 // Einfache Text-Icons, damit keine Icon-Bibliothek nötig ist.
@@ -10,6 +13,24 @@ const icon = (glyph: string) =>
 
 export default function TabsLayout() {
   const { colors } = useAppTheme();
+
+  // App-Kurzbefehle (langes Drücken auf das App-Symbol). Hier statt im Root-Layout,
+  // weil erst hier ein Navigator bereitsteht – und erst nach dem Entsperren der App-Sperre.
+  useEffect(
+    () =>
+      listenQuickActions((id, href) => {
+        if (id === 'attack') {
+          // Läuft schon eine Attacke, ist die Schnellerfassung auf der Startseite der kürzeste Weg
+          getOpenEpisode()
+            .then((open) => (open ? router.navigate('/') : router.push('/entry')))
+            .catch(() => router.push('/entry'));
+          return;
+        }
+        if (href) router.push(href as never);
+      }),
+    [],
+  );
+
   return (
     <Tabs
       screenOptions={{

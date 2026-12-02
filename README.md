@@ -6,13 +6,18 @@ Mobile-App (Expo / React Native, iOS + Android) zum Dokumentieren und Auswerten 
 
 - **Attacken mit Verlauf:** beliebig viele Einträge pro Tag und Attacke, auch über Mitternacht. Erfasst werden Schmerzstärke 0–10, Ort, Schmerzart, „stärker bei körperlicher Aktivität“, Begleiterscheinungen (Übelkeit, Erbrechen, Licht-/Lärm-/Geruchsempfindlichkeit), Aura, weitere Symptome, Beeinträchtigung und Notiz. Die Dauer ergibt sich aus Beginn und Ende der Attacke.
 - **Schnellerfassung** während einer laufenden Attacke: nur die aktuelle Stärke antippen.
+- **App-Kurzbefehle** (langes Drücken auf das App-Symbol): Kopfschmerz eintragen, Medikament genommen, Tagebuch ausfüllen.
 - **Akutmedikamente** mit Dosis und Uhrzeit. Nach 2 Stunden fragt die Startseite die Wirkung ab (gut / mäßig / keine).
+- **Warnungen beim Eintragen:** der wievielte Einnahmetag im Monat es wäre (10/15-Tage-Regel) und ob die selbst hinterlegte Höchstmenge pro 24 h erreicht ist.
 - **Tagebuch:** Auslöser, Menstruation, Schlaf, Stress.
-- **Kalender:** Monatsraster mit Farbe nach Stärke und Markierungen für Medikament, Migräne und Menstruation. Einträge lassen sich nachtragen.
+- **Kalender:** Monatsraster mit Farbe nach Stärke und Markierungen für Medikament, Migräne und Menstruation. Einträge lassen sich nachtragen. Dazu eine Jahresübersicht als Heatmap.
 - **Wetter:** Open-Meteo (Temperatur, Luftdruck, Druckänderung in 24 h, Wind). Biowetter vom DWD („Kopfschmerz- bzw. Migräneanfälligkeit“). Dazu ein eigener Wetterreiz-Index als Näherung für nachgetragene Tage. Ohne Netz wird das Wetter später nachgeladen.
 - **Auswertung (30–365 Tage):** Kopfschmerz- und Migränetage, Attacken, Ø Stärke und Dauer, Beeinträchtigungstage, Merkmalsverteilungen, Medikamententage pro Monat, Wirksamkeit je Medikament. Außerdem ein **Hinweis auf Medikamentenübergebrauch** (ICHD-3: 10/15-Tage-Regel), Auslöser-Vergleich und Wetter-Korrelation.
-- **Arztbericht als PDF** und **CSV-Export** (Semikolon, für Excel).
-- **Erinnerungen** (lokal, ohne Server): täglich ans Tagebuch, 2 h nach Einnahme an die Wirkungsbewertung.
+- **Muster:** Wochentag und Tageszeit des Attackenbeginns, Häufung um die Menstruation (Tag −2 bis +3).
+- **Arztbericht als PDF** und **CSV-Export** (Semikolon, für Excel) für 30–365 Tage oder einen frei wählbaren Zeitraum, mit Vergleich zum Zeitraum davor.
+- **Wetter-Vorwarnung** am Vorabend bei starkem Wetterreiz oder hohem DWD-Biowetter (auch im Hintergrund).
+- **Darstellung:** hell, dunkel oder wie das Handy; optional automatisch dunkel während einer Attacke.
+- **Erinnerungen** (lokal, ohne Server): täglich ans Tagebuch, 2 h nach Einnahme an die Wirkungsbewertung, an die Datensicherung (wenn älter als 30 Tage).
 - **Fragebögen MIDAS und HIT-6** mit Punktwert, Einordnung, Verlauf, Fälligkeit und Übernahme in den PDF-Bericht.
 - **Verschlüsselte Datensicherung:** Export/Import aller Daten als Datei (AES-256-GCM, Schlüssel per PBKDF2-SHA256 aus einem Passwort).
 
