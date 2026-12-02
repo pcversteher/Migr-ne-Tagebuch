@@ -9,14 +9,14 @@ import { getHomeLocation, locateViaGps, saveHomeLocation, setDwdZone } from '@/s
 import { DWD_ZONES, SPLIT_STATES } from '@/services/weather/dwdBiowetter';
 import { searchPlaces, type Place } from '@/services/weather/openMeteo';
 import { ensureDayWeather } from '@/services/weather/weatherSync';
-import { Body, Button, Card, Chip, Field, Muted, Notice, Screen, Section, Title, ToggleRow } from '@/ui/components';
-import { useAppTheme } from '@/ui/ThemeProvider';
+import { Body, Button, Card, Chip, Field, Muted, Notice, Screen, Section, SingleChips, Title } from '@/ui/components';
+import { useAppTheme, type ThemeMode } from '@/ui/ThemeProvider';
 import { LockCard } from '@/ui/LockCard';
 import { RemindersCard } from '@/ui/RemindersCard';
 
 export default function SettingsScreen() {
   const { data: loc, reload } = useLoad(getHomeLocation);
-  const { dark, setDark } = useAppTheme();
+  const { mode, setMode } = useAppTheme();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Place[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -112,8 +112,19 @@ export default function SettingsScreen() {
 
       <Card>
         <Title>Darstellung</Title>
-        <ToggleRow label="Dunkle Ansicht" value={dark} onChange={(v) => setDark(v).catch(() => {})} />
-        <Muted>Schont die Augen bei Lichtempfindlichkeit und im Dunkeln.</Muted>
+        <SingleChips<ThemeMode>
+          options={[
+            { value: 'light', label: 'Hell' },
+            { value: 'dark', label: 'Dunkel' },
+            { value: 'system', label: 'Wie das Handy' },
+          ]}
+          value={mode}
+          onChange={(v) => setMode(v).catch(() => {})}
+        />
+        <Muted>
+          Die dunkle Ansicht schont die Augen bei Lichtempfindlichkeit und im Dunkeln. „Wie das Handy“ wechselt
+          automatisch mit der Systemeinstellung.
+        </Muted>
       </Card>
 
       <LockCard />

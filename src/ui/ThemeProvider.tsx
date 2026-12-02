@@ -1,18 +1,27 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Appearance } from 'react-native';
+import { Appearance, useColorScheme } from 'react-native';
 import { DarkTheme, DefaultTheme, ThemeProvider as NavigationThemeProvider, type Theme } from 'expo-router';
 import { getSetting, setSetting } from '@/db/repo';
-import { darkColors, lightColors, type Palette } from './theme';
+import { darkColors, lightColors, parseThemeMode, type Palette, type StoredAppearance, type ThemeMode } from './theme';
+
+export type { ThemeMode } from './theme';
 
 interface AppTheme {
   colors: Palette;
+  /** Tatsächlich angezeigte Ansicht (bei „system“ die des Handys). */
   dark: boolean;
-  setDark: (dark: boolean) => Promise<void>;
+  mode: ThemeMode;
+  setMode: (mode: ThemeMode) => Promise<void>;
 }
 
 const KEY = 'appearance';
 
-const ThemeContext = createContext<AppTheme>({ colors: lightColors, dark: false, setDark: async () => {} });
+const ThemeContext = createContext<AppTheme>({
+  colors: lightColors,
+  dark: false,
+  mode: 'light',
+  setMode: async () => {},
+});
 
 export const useAppTheme = () => useContext(ThemeContext);
 
@@ -40,34 +49,43 @@ function navigationTheme(dark: boolean, c: Palette): Theme {
 }
 
 /**
- * Helle oder dunkle Ansicht – vom Nutzer in den Einstellungen gewählt.
- * Native Elemente (Dialoge, Datumswähler) folgen über Appearance.setColorScheme.
+ * Helle, dunkle oder automatische Ansicht – vom Nutzer in den Einstellungen gewählt.
+ * Native Elemente (Dialoge, Datumswähler) folgen über Appearance.setColorScheme;
+ * bei „system“ wird die Vorgabe aufgehoben, sodass das Handy entscheidet.
  */
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [dark, setDarkState] = useState<boolean | null>(null);
+  const [mode, setModeState] = useState<ThemeMode | null>(null);
+  const systemScheme = useColorScheme();
 
   useEffect(() => {
-    getSetting<{ dark: boolean }>(KEY, { dark: false })
-      .then((s) => setDarkState(!!s.dark))
-      .catch(() => setDarkState(false));
+    getSetting<StoredAppearance>(KEY, { mode: 'light' })
+      .then((s) => setModeState(parseThemeMode(s)))
+      .catch(() => setModeState('light'));
   }, []);
 
   useEffect(() => {
-    if (dark != null) Appearance.setColorScheme(dark ? 'dark' : 'light');
-  }, [dark]);
+    if (mode != null) Appearance.setColorScheme(mode === 'system' ? 'auto' : mode);
+  }, [mode]);
 
-  const setDark = useCallback(async (value: boolean) => {
-    setDarkState(value);
-    await setSetting(KEY, { dark: value });
+  const setMode = useCallback(async (value: ThemeMode) => {
+    setModeState(value);
+    await setSetting(KEY, { mode: value });
   }, []);
+
+  const dark = mode === 'system' ? systemScheme === 'dark' : mode === 'dark';
 
   const value = useMemo<AppTheme>(
-    () => ({ colors: dark ? darkColors : lightColors, dark: !!dark, setDark }),
-    [dark, setDark],
+    () => ({
+      colors: dark ? darkColors : lightColors,
+      dark,
+      mode: mode ?? 'light',
+      setMode,
+    }),
+    [dark, mode, setMode],
   );
 
   // Erst rendern, wenn die Einstellung geladen ist – sonst blitzt die helle Ansicht auf.
-  if (dark == null) return null;
+  if (mode == null) return null;
 
   return (
     <ThemeContext.Provider value={value}>

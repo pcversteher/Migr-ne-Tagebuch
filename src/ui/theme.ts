@@ -54,5 +54,20 @@ export function painTextColor(intensity: number, c: Palette): string {
   return c.text;
 }
 
+/** Vom Nutzer gewählte Ansicht; „system“ folgt der Einstellung des Handys. */
+export type ThemeMode = 'light' | 'dark' | 'system';
+
+/** Gespeicherte Einstellung; ältere Versionen kannten nur { dark: boolean }. */
+export interface StoredAppearance {
+  mode?: ThemeMode;
+  dark?: boolean;
+}
+
+export function parseThemeMode(s: StoredAppearance | null | undefined): ThemeMode {
+  if (s?.mode === 'light' || s?.mode === 'dark' || s?.mode === 'system') return s.mode;
+  if (typeof s?.dark === 'boolean') return s.dark ? 'dark' : 'light';
+  return 'light';
+}
+
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 };
 export const radius = { sm: 8, md: 12, lg: 16, pill: 999 };
