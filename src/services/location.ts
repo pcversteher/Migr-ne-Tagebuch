@@ -41,13 +41,13 @@ export async function locateViaGps(): Promise<HomeLocation> {
   const perm = await Location.requestForegroundPermissionsAsync();
   if (perm.status !== 'granted') throw new Error('Standortberechtigung wurde nicht erteilt.');
   const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low });
+  // Schon vor der Ortsnamen-Suche (Geocoder des Betriebssystems, Google/Apple) runden
+  const lat = round2(pos.coords.latitude);
+  const lon = round2(pos.coords.longitude);
   let name = 'Aktueller Standort';
   let admin1: string | null = null;
   try {
-    const [addr] = await Location.reverseGeocodeAsync({
-      latitude: pos.coords.latitude,
-      longitude: pos.coords.longitude,
-    });
+    const [addr] = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lon });
     if (addr) {
       name = [addr.postalCode, addr.city ?? addr.subregion].filter(Boolean).join(' ') || name;
       admin1 = addr.region ?? null;
@@ -55,5 +55,5 @@ export async function locateViaGps(): Promise<HomeLocation> {
   } catch {
     // Ortsname ist optional
   }
-  return saveHomeLocation({ name, admin1, lat: pos.coords.latitude, lon: pos.coords.longitude });
+  return saveHomeLocation({ name, admin1, lat, lon });
 }

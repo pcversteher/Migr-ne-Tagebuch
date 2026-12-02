@@ -40,6 +40,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "test": "jest",
+    "privacy": "node -e \"process.env.WRITE_PRIVACY='1';require('child_process').execSync('npx jest --ci src/domain/__tests__/privacy.test.ts',{stdio:'inherit'})\"",
     "typecheck": "tsc --noEmit"
   },
   "jest": {

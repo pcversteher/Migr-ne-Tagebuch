@@ -154,8 +154,9 @@ export default function SettingsScreen() {
 
       <Notice tone="info">
         Datenschutz: Alle Gesundheitsdaten bleiben ausschließlich auf diesem Gerät. Es gibt kein Konto und keinen Server. Für das Wetter
-        wird nur der gerundete Ort an Open-Meteo bzw. das Biowetter beim Deutschen Wetterdienst abgefragt.
+        wird nur der gerundete Ort an Open-Meteo übertragen; das Biowetter wird ohne Ortsangabe beim Deutschen Wetterdienst geladen.
       </Notice>
+      <Button title="Datenschutzerklärung" variant="secondary" onPress={() => router.push('/privacy')} />
       <Notice>
         Diese App dient der Dokumentation. Auswertungen und Hinweise (z. B. Migräne-Merkmale, Medikamentenübergebrauch) ersetzen keine
         ärztliche Diagnose oder Beratung. Bei ungewohnt starken, neuartigen Kopfschmerzen oder neurologischen Ausfällen sofort ärztliche

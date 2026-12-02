@@ -60,6 +60,7 @@ export default function RootLayout() {
         <Stack.Screen name="backup" options={{ title: 'Datensicherung' }} />
         <Stack.Screen name="prophylaxis" options={{ title: 'Dauermedikation' }} />
         <Stack.Screen name="prophylaxis-edit" options={{ title: 'Dauermedikation', presentation: 'modal' }} />
+        <Stack.Screen name="privacy" options={{ title: 'Datenschutz' }} />
       </Stack>
     </LockGate>
   );
