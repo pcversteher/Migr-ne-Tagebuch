@@ -61,6 +61,24 @@ export type ThemeMode = 'light' | 'dark' | 'system';
 export interface StoredAppearance {
   mode?: ThemeMode;
   dark?: boolean;
+  /** Während einer laufenden Attacke automatisch dunkel (Lichtempfindlichkeit) */
+  darkDuringAttack?: boolean;
+}
+
+/** Eine offene Attacke gilt für die Darstellung nur so lange als laufend (vergessenes Beenden). */
+export const ATTACK_DARK_MAX_HOURS = 72;
+
+/** Läuft gerade eine Attacke, die die dunkle Ansicht auslösen soll? */
+export function attackActive(openStartAt: string | null, now = new Date()): boolean {
+  if (!openStartAt) return false;
+  const age = now.getTime() - new Date(openStartAt).getTime();
+  return age >= 0 && age <= ATTACK_DARK_MAX_HOURS * 3600_000;
+}
+
+/** Tatsächlich angezeigte Ansicht. */
+export function effectiveDark(mode: ThemeMode, systemDark: boolean, darkDuringAttack: boolean, attack: boolean): boolean {
+  if (darkDuringAttack && attack) return true;
+  return mode === 'system' ? systemDark : mode === 'dark';
 }
 
 export function parseThemeMode(s: StoredAppearance | null | undefined): ThemeMode {

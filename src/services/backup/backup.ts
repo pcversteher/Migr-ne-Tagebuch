@@ -6,6 +6,7 @@ import * as Sharing from 'expo-sharing';
 import { pbkdf2Async } from '@noble/hashes/pbkdf2.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { DATA_TABLES, getDb, SCHEMA_VERSION } from '@/db/database';
+import { emitEpisodesChanged } from '@/lib/changes';
 import { getReminderSettings, markBackupDone, saveReminderSettings } from '../reminders';
 import {
   BACKUP_APP,
@@ -119,6 +120,7 @@ export async function restoreBackup(payload: BackupPayload): Promise<{ rows: num
       }
     }
   });
+  emitEpisodesChanged();
   // Erinnerungen aus den wiederhergestellten Einstellungen neu planen
   try {
     await saveReminderSettings(await getReminderSettings());

@@ -9,14 +9,14 @@ import { getHomeLocation, locateViaGps, saveHomeLocation, setDwdZone } from '@/s
 import { DWD_ZONES, SPLIT_STATES } from '@/services/weather/dwdBiowetter';
 import { searchPlaces, type Place } from '@/services/weather/openMeteo';
 import { ensureDayWeather } from '@/services/weather/weatherSync';
-import { Body, Button, Card, Chip, Field, Muted, Notice, Screen, Section, SingleChips, Title } from '@/ui/components';
+import { Body, Button, Card, Chip, Field, Muted, Notice, Screen, Section, SingleChips, Title, ToggleRow } from '@/ui/components';
 import { useAppTheme, type ThemeMode } from '@/ui/ThemeProvider';
 import { LockCard } from '@/ui/LockCard';
 import { RemindersCard } from '@/ui/RemindersCard';
 
 export default function SettingsScreen() {
   const { data: loc, reload } = useLoad(getHomeLocation);
-  const { mode, setMode } = useAppTheme();
+  const { mode, setMode, darkDuringAttack, setDarkDuringAttack } = useAppTheme();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Place[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -125,6 +125,12 @@ export default function SettingsScreen() {
           Die dunkle Ansicht schont die Augen bei Lichtempfindlichkeit und im Dunkeln. „Wie das Handy“ wechselt
           automatisch mit der Systemeinstellung.
         </Muted>
+        <ToggleRow
+          label="Während einer Attacke automatisch dunkel"
+          value={darkDuringAttack}
+          onChange={(v) => setDarkDuringAttack(v).catch(() => {})}
+        />
+        <Muted>Solange eine Attacke läuft (höchstens 3 Tage), wechselt die App von selbst in die dunkle Ansicht.</Muted>
       </Card>
 
       <LockCard />

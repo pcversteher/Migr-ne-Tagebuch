@@ -1,3 +1,4 @@
+import { emitEpisodesChanged } from '@/lib/changes';
 import { getDb } from './database';
 import type { QuestionnaireResult, QuestionnaireType } from '@/domain/questionnaires';
 import type {
@@ -127,6 +128,7 @@ export async function createEpisode(startAt: string, headacheType: HeadacheType)
     startAt,
     headacheType,
   );
+  emitEpisodesChanged();
   return r.lastInsertRowId;
 }
 
@@ -146,6 +148,7 @@ export async function updateEpisode(
     next.notes,
     id,
   );
+  emitEpisodesChanged();
 }
 
 export async function deleteEpisode(id: number) {
@@ -159,6 +162,7 @@ export async function deleteEpisode(id: number) {
     await db.runAsync('DELETE FROM medication_intakes WHERE episode_id = ?', id);
     await db.runAsync('DELETE FROM episodes WHERE id = ?', id);
   });
+  emitEpisodesChanged();
 }
 
 export async function getEpisode(id: number): Promise<Episode | null> {
@@ -538,6 +542,7 @@ export async function deleteAllData() {
     DELETE FROM day_logs; DELETE FROM weather_snapshots; DELETE FROM medications;
     DELETE FROM questionnaires; DELETE FROM prophylaxis;
   `);
+  emitEpisodesChanged();
 }
 
 // ---------- Dauermedikation / Prophylaxe ----------
