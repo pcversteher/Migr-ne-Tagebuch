@@ -1,4 +1,4 @@
-import { isDue, scoreHit6, scoreMidas, type QuestionnaireResult } from '../questionnaires';
+import { isDue, QUESTIONNAIRE_ENABLED, scoreHit6, scoreMidas, type QuestionnaireResult } from '../questionnaires';
 
 describe('MIDAS', () => {
   it('summiert Fragen 1–5, Zusatzfragen A/B zählen nicht', () => {
@@ -51,5 +51,12 @@ describe('Fälligkeit', () => {
     expect(isDue('hit6', null)).toBe(true);
     expect(isDue('hit6', q(10))).toBe(false);
     expect(isDue('hit6', q(29))).toBe(true);
+  });
+});
+
+describe('Freigabe der Fragebögen', () => {
+  it('HIT-6 ist bis zur Klärung der Lizenz abgeschaltet, MIDAS verfügbar', () => {
+    expect(QUESTIONNAIRE_ENABLED.hit6).toBe(false);
+    expect(QUESTIONNAIRE_ENABLED.midas).toBe(true);
   });
 });

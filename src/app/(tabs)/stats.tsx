@@ -325,7 +325,7 @@ export default function StatsScreen() {
           </Card>
 
           <Card>
-            <Title>Fragebögen (MIDAS, HIT-6)</Title>
+            <Title>Fragebögen</Title>
             {data?.questionnaires.midas ? (
               <Muted>
                 MIDAS {fmt.date(data.questionnaires.midas.completedAt)}: {data.questionnaires.midas.score} Punkte (Grad{' '}

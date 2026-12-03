@@ -1,7 +1,7 @@
 import { Alert, View } from 'react-native';
 import { router } from 'expo-router';
 import { deleteQuestionnaire, listQuestionnaires } from '@/db/repo';
-import { gradeLabel, isDue, QUESTIONNAIRE_INFO, type QuestionnaireType } from '@/domain/questionnaires';
+import { gradeLabel, isDue, QUESTIONNAIRE_ENABLED, QUESTIONNAIRE_INFO, type QuestionnaireType } from '@/domain/questionnaires';
 import { fmt } from '@/lib/dates';
 import { useLoad } from '@/lib/useLoad';
 import { Body, Button, Card, Muted, Notice, Row, Screen, Title } from '@/ui/components';
@@ -22,7 +22,10 @@ export default function QuestionnairesScreen() {
         const info = QUESTIONNAIRE_INFO[type];
         const list = (all ?? []).filter((q) => q.type === type);
         const last = list[0] ?? null;
-        const due = isDue(type, last);
+        const enabled = QUESTIONNAIRE_ENABLED[type];
+        // Abgeschaltete Fragebögen nur zeigen, wenn es frühere Ergebnisse gibt
+        if (!enabled && list.length === 0) return null;
+        const due = enabled && isDue(type, last);
         return (
           <Card key={type}>
             <Title>{info.title}</Title>
@@ -47,11 +50,15 @@ export default function QuestionnairesScreen() {
                   .map((q) => ({ label: fmt.date(q.completedAt).slice(0, 5), value: q.score }))}
               />
             ) : null}
-            <Button
-              title={last ? 'Erneut ausfüllen' : 'Jetzt ausfüllen'}
-              variant={due ? 'primary' : 'secondary'}
-              onPress={() => router.push({ pathname: '/questionnaire/[type]', params: { type } })}
-            />
+            {enabled ? (
+              <Button
+                title={last ? 'Erneut ausfüllen' : 'Jetzt ausfüllen'}
+                variant={due ? 'primary' : 'secondary'}
+                onPress={() => router.push({ pathname: '/questionnaire/[type]', params: { type } })}
+              />
+            ) : (
+              <Muted>Kann derzeit nicht neu ausgefüllt werden. Frühere Ergebnisse bleiben erhalten.</Muted>
+            )}
             {list.map((q) => (
               <Row key={q.id} style={{ justifyContent: 'space-between' }}>
                 <Muted>

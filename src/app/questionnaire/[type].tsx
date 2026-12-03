@@ -7,13 +7,15 @@ import {
   HIT6_OPTIONS,
   MIDAS_EXTRA,
   MIDAS_ITEMS,
+  MIDAS_SOURCE,
+  QUESTIONNAIRE_ENABLED,
   QUESTIONNAIRE_INFO,
   scoreHit6,
   scoreMidas,
   type QuestionnaireType,
 } from '@/domain/questionnaires';
 import { loadRange } from '@/export/report';
-import { Body, Button, Card, Chip, Field, Muted, Screen, Title } from '@/ui/components';
+import { Body, Button, Card, Chip, Field, Muted, Notice, Screen, Title } from '@/ui/components';
 
 const toNum = (s: string) => (s.trim() === '' ? NaN : Number(s.replace(',', '.')));
 
@@ -27,7 +29,14 @@ export default function QuestionnaireScreen() {
         <Title>{info.title}</Title>
         <Muted>Bezugszeitraum: {info.period}</Muted>
       </Card>
-      {type === 'hit6' ? <Hit6Form /> : <MidasForm />}
+      {QUESTIONNAIRE_ENABLED[type] === false ? (
+        <Notice>Dieser Fragebogen kann derzeit nicht ausgefüllt werden.</Notice>
+      ) : type === 'hit6' ? (
+        <Hit6Form />
+      ) : (
+        <MidasForm />
+      )}
+      {type !== 'hit6' ? <Muted>{MIDAS_SOURCE}</Muted> : null}
       <Muted>Eigene, nicht validierte Übersetzung. Das Ergebnis ist ein Hinweis für das Arztgespräch, keine Diagnose.</Muted>
     </Screen>
   );

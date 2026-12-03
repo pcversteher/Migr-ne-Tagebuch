@@ -9,6 +9,16 @@
 
 export type QuestionnaireType = 'midas' | 'hit6';
 
+/**
+ * Welche Fragebögen neu ausgefüllt werden können. HIT-6 bleibt aus, bis eine Lizenz und die
+ * validierte deutsche Fassung vorliegen (siehe docs/fragebogen-lizenzen.md). Bereits
+ * gespeicherte Ergebnisse bleiben sichtbar und erscheinen weiter im Bericht.
+ */
+export const QUESTIONNAIRE_ENABLED: Record<QuestionnaireType, boolean> = { midas: true, hit6: false };
+
+/** Quellenangabe für MIDAS (vor Veröffentlichung mit der offiziellen Fassung abgleichen). */
+export const MIDAS_SOURCE = 'MIDAS-Fragebogen nach Stewart & Lipton, © Innovative Medical Research Inc., 1997.';
+
 export interface QuestionnaireResult {
   id: number;
   type: QuestionnaireType;
