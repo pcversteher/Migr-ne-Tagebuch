@@ -15,6 +15,7 @@ import { setupQuickActions } from '@/services/quickActions';
 import { checkWeatherWarning, syncWeatherTask } from '@/services/weatherWarning';
 import { ensureDayWeather, syncPendingWeather } from '@/services/weather/weatherSync';
 import { LockGate } from '@/ui/LockGate';
+import { updateWidget } from '@/widget/widgetService';
 import { ThemeProvider, useAppTheme } from '@/ui/ThemeProvider';
 
 // So früh wie möglich: schwere JS-Fehler für den nächsten Start protokollieren
@@ -61,6 +62,10 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   );
 }
 
+// Wird ein Screen direkt geöffnet (Widget, Benachrichtigung), liegen die Tabs darunter –
+// „Zurück“ führt dann zur Startseite statt aus der App.
+export const unstable_settings = { anchor: '(tabs)' };
+
 export default function RootLayout() {
   useEffect(() => {
     const kick = () => {
@@ -77,12 +82,17 @@ export default function RootLayout() {
         .catch(() => {});
       // Wirkungsabfragen mit den gespeicherten Einnahmen abgleichen
       syncEffectReminders().catch(() => {});
+      updateWidget();
     };
     kick();
     // Beim Zurückkehren in die App offene Wetterabrufe nachholen (z. B. nach Flugmodus)
-    const sub = AppState.addEventListener('change', (s) => s === 'active' && kick());
+    // Beim Verlassen der App das Widget auf den neuesten Stand bringen (Einträge, App-Sperre)
+    const sub = AppState.addEventListener('change', (s) => (s === 'active' ? kick() : updateWidget()));
     // Attacke gelöscht, Daten wiederhergestellt …: verwaiste Wirkungsabfragen entfernen
-    const off = onEpisodesChanged(() => syncEffectReminders().catch(() => {}));
+    const off = onEpisodesChanged(() => {
+      syncEffectReminders().catch(() => {});
+      updateWidget();
+    });
     return () => {
       sub.remove();
       off();

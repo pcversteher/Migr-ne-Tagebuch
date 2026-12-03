@@ -1,6 +1,6 @@
 # Datenschutzerklärung – Migräne-Tagebuch
 
-Stand: 2. Dezember 2026
+Stand: 3. Dezember 2026
 
 ## Kurz zusammengefasst
 
@@ -53,6 +53,10 @@ Erinnerungen werden ausschließlich auf deinem Gerät geplant und angezeigt. Es 
 ## App-Sperre
 
 Für die App-Sperre nutzt die App die Entsperrfunktion deines Geräts (Face ID, Fingerabdruck oder Geräte-Code). Die Prüfung übernimmt das Betriebssystem. Die App erhält nur die Information „erfolgreich“ oder „nicht erfolgreich“ und speichert keine biometrischen Daten.
+
+## Widget (Android)
+
+Wenn du das Widget auf dem Startbildschirm hinzufügst, zeigt es an, ob gerade eine Attacke läuft (mit Beginn) oder ob du heute schon etwas eingetragen hast. Diese Angaben sind für jeden sichtbar, der dein Handy sieht. Ist die App-Sperre eingeschaltet, zeigt das Widget keinen Status, sondern nur die Knöpfe. Das Widget liest die Daten nur auf dem Gerät; es wird nichts übertragen.
 
 ## Bericht, Export und Datensicherung
 

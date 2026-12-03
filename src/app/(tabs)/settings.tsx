@@ -13,6 +13,7 @@ import { Body, Button, Card, Chip, Field, Muted, Notice, Screen, Section, Single
 import { useAppTheme, type ThemeMode } from '@/ui/ThemeProvider';
 import { LockCard } from '@/ui/LockCard';
 import { RemindersCard } from '@/ui/RemindersCard';
+import { WidgetCard } from '@/ui/WidgetCard';
 
 export default function SettingsScreen() {
   const { data: loc, reload } = useLoad(getHomeLocation);
@@ -132,6 +133,8 @@ export default function SettingsScreen() {
         />
         <Muted>Solange eine Attacke läuft (höchstens 3 Tage), wechselt die App von selbst in die dunkle Ansicht.</Muted>
       </Card>
+
+      <WidgetCard />
 
       <LockCard />
 

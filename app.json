@@ -59,6 +59,24 @@
         {
           "faceIDPermission": "Face ID wird genutzt, um dein Migräne-Tagebuch vor fremdem Zugriff zu schützen."
         }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "Schnellerfassung",
+              "label": "Migräne-Tagebuch",
+              "description": "Kopfschmerz, Medikament oder Tagebuch mit einem Tipp eintragen",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
       ]
     ],
     "experiments": {

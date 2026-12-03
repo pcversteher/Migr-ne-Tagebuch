@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { authenticate, DEFAULT_LOCK, getLockSettings, lockAvailable, saveLockSettings, type LockSettings } from '@/services/appLock';
 import { Card, Chip, Muted, Section, Title, ToggleRow } from './components';
+import { updateWidget } from '@/widget/widgetService';
 import { useLockGate } from './LockGate';
 
 const GRACE = [
@@ -21,6 +22,8 @@ export function LockCard() {
   const save = async (next: LockSettings) => {
     setS(next);
     await saveLockSettings(next);
+    // Das Widget zeigt bei aktiver Sperre keinen Status mehr
+    updateWidget();
     await refresh();
   };
 
