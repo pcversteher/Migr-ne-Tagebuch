@@ -142,13 +142,13 @@ export default function SettingsScreen() {
 
       <Card>
         <Title>Medikamente</Title>
-        <Button title="Akutmedikamente verwalten" variant="secondary" onPress={() => router.push('/medications')} />
-        <Button title="Dauermedikation / Prophylaxe" variant="secondary" onPress={() => router.push('/prophylaxis')} />
+        <Button title="Akutmedikamente verwalten" icon="pill" variant="secondary" onPress={() => router.push('/medications')} />
+        <Button title="Dauermedikation / Prophylaxe" icon="pill-multiple" variant="secondary" onPress={() => router.push('/prophylaxis')} />
       </Card>
 
       <Card>
         <Title>Daten</Title>
-        <Button title="Datensicherung (verschlüsselt)" onPress={() => router.push('/backup')} />
+        <Button title="Datensicherung (verschlüsselt)" icon="shield-lock-outline" onPress={() => router.push('/backup')} />
         <Button title="Alle Daten (1 Jahr) als CSV exportieren" variant="secondary" loading={busy === 'csv'} onPress={() => wrap('csv', () => shareCsv(365))} />
         {__DEV__ ? (
           <Button
@@ -184,7 +184,7 @@ export default function SettingsScreen() {
         Datenschutz: Alle Gesundheitsdaten bleiben ausschließlich auf diesem Gerät. Es gibt kein Konto und keinen Server. Für das Wetter
         wird nur der gerundete Ort an Open-Meteo übertragen; das Biowetter wird ohne Ortsangabe beim Deutschen Wetterdienst geladen.
       </Notice>
-      <Button title="Datenschutzerklärung" variant="secondary" onPress={() => router.push('/privacy')} />
+      <Button title="Datenschutzerklärung" icon="file-document-outline" variant="secondary" onPress={() => router.push('/privacy')} />
       <Notice>
         Diese App dient der Dokumentation. Auswertungen und Hinweise (z. B. Migräne-Merkmale, Medikamentenübergebrauch) ersetzen keine
         ärztliche Diagnose oder Beratung. Bei ungewohnt starken, neuartigen Kopfschmerzen oder neurologischen Ausfällen sofort ärztliche

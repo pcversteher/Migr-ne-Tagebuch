@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
+    "@expo/vector-icons": "^15.0.2",
     "@noble/hashes": "^2.4.0",
     "@react-native-community/datetimepicker": "9.2.1",
     "date-fns": "^4.4.0",

@@ -134,9 +134,10 @@ export default function TodayScreen() {
           <Section title="Wie stark ist der Schmerz jetzt?">
             <IntensityPicker value={quick} onChange={setQuick} />
           </Section>
-          <Button title="Stärke speichern" disabled={quick == null} loading={savingQuick} onPress={saveQuick} />
+          <Button title="Stärke speichern" icon="check" disabled={quick == null} loading={savingQuick} onPress={saveQuick} />
           <Button
             title="Ausführlicher Eintrag / Medikament"
+            icon="pill"
             variant="secondary"
             onPress={() => router.push({ pathname: '/entry', params: { episodeId: String(open.id) } })}
           />
@@ -149,33 +150,33 @@ export default function TodayScreen() {
       ) : (
         <Card>
           <Title>Wie geht es dir?</Title>
-          <Button title="Kopfschmerz eintragen" onPress={() => router.push('/entry')} />
+          <Button title="Kopfschmerz eintragen" icon="head-alert-outline" onPress={() => router.push('/entry')} />
           <Muted>Du kannst über den Tag beliebig viele Verlaufseinträge hinzufügen.</Muted>
         </Card>
       )}
 
       {data && data.awaiting.length > 0 ? (
         <Card>
-          <Title>Wie hat das Medikament gewirkt?</Title>
+          <Title icon="pill">Wie hat das Medikament gewirkt?</Title>
           <IntakeList intakes={data.awaiting} onChanged={reload} />
         </Card>
       ) : null}
 
       {data?.backup.due && !open ? (
         <Card>
-          <Title>Zeit für eine Datensicherung</Title>
+          <Title icon="shield-lock-outline">Zeit für eine Datensicherung</Title>
           <Muted>
             {data.backup.daysSince != null
               ? `Deine letzte Sicherung ist ${data.backup.daysSince} Tage alt.`
               : 'Du hast noch keine Sicherung erstellt.'}{' '}
             Deine Einträge liegen nur auf diesem Handy – bei Verlust oder Defekt wären sie sonst weg.
           </Muted>
-          <Button title="Jetzt sichern" variant="secondary" onPress={() => router.push('/backup')} />
+          <Button title="Jetzt sichern" icon="shield-lock-outline" variant="secondary" onPress={() => router.push('/backup')} />
         </Card>
       ) : null}
 
       <Card>
-        <Title>Heute</Title>
+        <Title icon="calendar-today">Heute</Title>
         {data && data.entries.length > 0 ? (
           data.entries.map((e, i) => (
             <EntryCard
@@ -191,7 +192,7 @@ export default function TodayScreen() {
       </Card>
 
       <Card>
-        <Title>Tagebuch</Title>
+        <Title icon="notebook-outline">Tagebuch</Title>
         {data?.dayLog ? (
           <Body>
             {data.dayLog.triggers.length ? labelsOf(TRIGGERS, data.dayLog.triggers) : 'Keine Auslöser notiert'}
@@ -203,13 +204,14 @@ export default function TodayScreen() {
         )}
         <Button
           title={data?.dayLog ? 'Tagebuch bearbeiten' : 'Tagebuch ausfüllen'}
+          icon="notebook-edit-outline"
           variant="secondary"
           onPress={() => router.push({ pathname: '/day/[date]', params: { date: today } })}
         />
       </Card>
 
       <Card>
-        <Title>Wetter & Biowetter</Title>
+        <Title icon="weather-partly-cloudy">Wetter & Biowetter</Title>
         {conditions === undefined ? (
           <Muted>Wird geladen …</Muted>
         ) : conditions === 'error' ? (
@@ -217,7 +219,7 @@ export default function TodayScreen() {
         ) : conditions === null ? (
           <>
             <Muted>Lege deinen Ort fest, damit Wetter und Biowetter automatisch zu jedem Eintrag gespeichert werden.</Muted>
-            <Button title="Ort festlegen" variant="secondary" onPress={() => router.push('/settings')} />
+            <Button title="Ort festlegen" icon="map-marker-outline" variant="secondary" onPress={() => router.push('/settings')} />
           </>
         ) : (
           <>

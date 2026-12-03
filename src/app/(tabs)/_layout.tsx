@@ -1,15 +1,16 @@
 import { useEffect } from 'react';
-import { Text, type ColorValue } from 'react-native';
+import type { ColorValue } from 'react-native';
 import { router, Tabs } from 'expo-router';
 import { getOpenEpisode } from '@/db/repo';
 import { listenNotificationTaps } from '@/services/notificationRouting';
 import { listenQuickActions } from '@/services/quickActions';
+import { Icon, type IconName } from '@/ui/Icon';
 import { useAppTheme } from '@/ui/ThemeProvider';
 
-// Einfache Text-Icons, damit keine Icon-Bibliothek nötig ist.
-const icon = (glyph: string) =>
-  function TabIcon({ color }: { color: ColorValue }) {
-    return <Text style={{ fontSize: 20, color }}>{glyph}</Text>;
+// Ausgefülltes Symbol für den aktiven Tab, Umriss für die anderen
+const icon = (active: IconName, inactive: IconName) =>
+  function TabIcon({ color, focused, size }: { color: ColorValue; focused: boolean; size: number }) {
+    return <Icon name={focused ? active : inactive} size={size} color={color} />;
   };
 
 export default function TabsLayout() {
@@ -46,10 +47,10 @@ export default function TabsLayout() {
         headerTitleStyle: { color: colors.text },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Heute', tabBarIcon: icon('◉') }} />
-      <Tabs.Screen name="calendar" options={{ title: 'Kalender', tabBarIcon: icon('▦') }} />
-      <Tabs.Screen name="stats" options={{ title: 'Auswertung', tabBarIcon: icon('▤') }} />
-      <Tabs.Screen name="settings" options={{ title: 'Einstellungen', tabBarIcon: icon('⚙') }} />
+      <Tabs.Screen name="index" options={{ title: 'Heute', tabBarIcon: icon('home-variant', 'home-variant-outline') }} />
+      <Tabs.Screen name="calendar" options={{ title: 'Kalender', tabBarIcon: icon('calendar-month', 'calendar-month-outline') }} />
+      <Tabs.Screen name="stats" options={{ title: 'Auswertung', tabBarIcon: icon('chart-box', 'chart-box-outline') }} />
+      <Tabs.Screen name="settings" options={{ title: 'Einstellungen', tabBarIcon: icon('cog', 'cog-outline') }} />
     </Tabs>
   );
 }

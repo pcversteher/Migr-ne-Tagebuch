@@ -12,6 +12,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import type { Option } from '@/domain/labels';
+import { Icon, type IconName } from './Icon';
 import { radius, spacing, type Palette } from './theme';
 import { useAppTheme, useStyles } from './ThemeProvider';
 
@@ -36,9 +37,16 @@ export function Card({ children, style }: { children: ReactNode; style?: ViewSty
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
-export function Title({ children }: { children: ReactNode }) {
+export function Title({ children, icon }: { children: ReactNode; icon?: IconName }) {
   const styles = useStyles(makeStyles);
-  return <Text style={styles.title}>{children}</Text>;
+  const { colors } = useAppTheme();
+  if (!icon) return <Text style={styles.title}>{children}</Text>;
+  return (
+    <View style={styles.titleRow}>
+      <Icon name={icon} size={22} color={colors.primary} />
+      <Text style={[styles.title, { flex: 1 }]}>{children}</Text>
+    </View>
+  );
 }
 
 export function Label({ children }: { children: ReactNode }) {
@@ -65,9 +73,11 @@ export function Button({
   disabled,
   loading,
   style,
+  icon,
 }: {
   title: string;
   onPress: () => void;
+  icon?: IconName;
   variant?: ButtonVariant;
   disabled?: boolean;
   loading?: boolean;
@@ -93,7 +103,14 @@ export function Button({
         style,
       ]}
     >
-      {loading ? <ActivityIndicator color={fg} /> : <Text style={[styles.buttonText, { color: fg }]}>{title}</Text>}
+      {loading ? (
+        <ActivityIndicator color={fg} />
+      ) : (
+        <View style={styles.buttonInner}>
+          {icon ? <Icon name={icon} size={20} color={fg} /> : null}
+          <Text style={[styles.buttonText, { color: fg }]}>{title}</Text>
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -237,6 +254,7 @@ const makeStyles = (colors: Palette) =>
       borderColor: colors.border,
     },
     title: { fontSize: 18, fontWeight: '700', color: colors.text },
+    titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     label: { fontSize: 14, fontWeight: '600', color: colors.text },
     muted: { fontSize: 13, color: colors.muted },
     body: { fontSize: 15, color: colors.text },
@@ -247,7 +265,8 @@ const makeStyles = (colors: Palette) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    buttonText: { fontSize: 16, fontWeight: '600' },
+    buttonText: { fontSize: 16, fontWeight: '600', textAlign: 'center', flexShrink: 1 },
+    buttonInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
     chip: {
       paddingVertical: 8,
       paddingHorizontal: 12,

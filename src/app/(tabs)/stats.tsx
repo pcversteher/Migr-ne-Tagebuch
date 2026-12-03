@@ -321,7 +321,7 @@ export default function StatsScreen() {
           <Card>
             <Title>Dauermedikation / Prophylaxe</Title>
             <Muted>Vergleich der Kopfschmerz- und Migränetage vor und unter einer vorbeugenden Therapie.</Muted>
-            <Button title="Dauermedikation öffnen" variant="secondary" onPress={() => router.push('/prophylaxis')} />
+            <Button title="Dauermedikation öffnen" icon="pill-multiple" variant="secondary" onPress={() => router.push('/prophylaxis')} />
           </Card>
 
           <Card>
@@ -337,13 +337,13 @@ export default function StatsScreen() {
                 HIT-6 {fmt.date(data.questionnaires.hit6.completedAt)}: {data.questionnaires.hit6.score} Punkte
               </Muted>
             ) : null}
-            <Button title="Fragebögen öffnen" variant="secondary" onPress={() => router.push('/questionnaires')} />
+            <Button title="Fragebögen öffnen" icon="clipboard-list-outline" variant="secondary" onPress={() => router.push('/questionnaires')} />
           </Card>
 
           <Card>
             <Title>Für den Arzttermin</Title>
-            <Button title="PDF-Bericht teilen" onPress={() => run('pdf')} loading={busy === 'pdf'} />
-            <Button title="Rohdaten als CSV" variant="secondary" onPress={() => run('csv')} loading={busy === 'csv'} />
+            <Button title="PDF-Bericht teilen" icon="file-pdf-box" onPress={() => run('pdf')} loading={busy === 'pdf'} />
+            <Button title="Rohdaten als CSV" icon="file-delimited-outline" variant="secondary" onPress={() => run('csv')} loading={busy === 'csv'} />
             <Muted>
               {range === 'custom'
                 ? `Bericht und Export umfassen ${dayLabel(custom.fromDay)} – ${dayLabel(custom.toDay)}.`
