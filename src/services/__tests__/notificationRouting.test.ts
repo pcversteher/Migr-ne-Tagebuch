@@ -1,3 +1,5 @@
+import { listenNotificationTaps } from '../notificationRouting';
+
 const mockListeners: ((r: unknown) => void)[] = [];
 let mockLast: unknown = null;
 const mockClear = jest.fn(() => {
@@ -12,8 +14,6 @@ jest.mock('expo-notifications', () => ({
     return { remove: () => mockListeners.splice(mockListeners.indexOf(fn), 1) };
   },
 }));
-
-import { listenNotificationTaps } from '../notificationRouting';
 
 const response = (url: unknown) => ({ notification: { request: { content: { data: { url } } } } });
 

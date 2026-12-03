@@ -1,0 +1,35 @@
+# Automatische Prüfung bei jedem Push und Pull Request:
+# Typecheck, ESLint und Tests. Baut keine App und braucht keine Geheimnisse.
+name: Prüfung
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Typecheck, Lint und Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: ESLint
+        run: npx eslint . --max-warnings 0
+      - name: Tests
+        run: npx jest --ci

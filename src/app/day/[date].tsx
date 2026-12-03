@@ -36,9 +36,12 @@ export default function DayScreen() {
     return { entries, intakes, dayWeather, existing, weather };
   }, [day]);
 
-  useEffect(() => {
-    if (data?.existing) setLog(data.existing);
-  }, [data?.existing]);
+  // Gespeicherte Angaben übernehmen, sobald (neu) geladen – direkt beim Rendern statt in einem Effekt
+  const [loaded, setLoaded] = useState<DayLog | null>(null);
+  if (data?.existing && data.existing !== loaded) {
+    setLoaded(data.existing);
+    setLog(data.existing);
+  }
 
   useEffect(() => {
     ensureDayWeather(day).then(reload).catch(() => {});

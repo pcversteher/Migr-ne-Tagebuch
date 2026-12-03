@@ -1,7 +1,7 @@
+import { shouldRelock } from '../appLock';
+
 jest.mock('expo-local-authentication', () => ({}));
 jest.mock('@/db/repo', () => ({}));
-
-import { shouldRelock } from '../appLock';
 
 describe('App-Sperre', () => {
   const on = { enabled: true, graceSeconds: 60 };

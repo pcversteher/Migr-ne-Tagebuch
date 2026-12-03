@@ -74,10 +74,7 @@ function navigationTheme(dark: boolean, c: Palette): Theme {
 function useAttackRunning(enabled: boolean): boolean {
   const [running, setRunning] = useState(false);
   useEffect(() => {
-    if (!enabled) {
-      setRunning(false);
-      return;
-    }
+    if (!enabled) return;
     let alive = true;
     const check = () => {
       getOpenEpisode()
@@ -93,7 +90,7 @@ function useAttackRunning(enabled: boolean): boolean {
       sub.remove();
     };
   }, [enabled]);
-  return running;
+  return enabled && running;
 }
 
 /**
@@ -150,12 +147,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     [dark, mode, setMode, prefs?.darkDuringAttack, setDarkDuringAttack, attackDark],
   );
 
+  const navTheme = useMemo(() => navigationTheme(dark, dark ? darkColors : lightColors), [dark]);
+
   // Erst rendern, wenn die Einstellung geladen ist – sonst blitzt die helle Ansicht auf.
   if (prefs == null) return null;
 
   return (
     <ThemeContext.Provider value={value}>
-      <NavigationThemeProvider value={navigationTheme(dark, value.colors)}>{children}</NavigationThemeProvider>
+      <NavigationThemeProvider value={navTheme}>{children}</NavigationThemeProvider>
     </ThemeContext.Provider>
   );
 }

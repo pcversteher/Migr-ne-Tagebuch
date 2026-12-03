@@ -10,7 +10,7 @@ import { Button, Chip, Field, Muted, Row, SingleChips } from './components';
 import { DateTimeField } from './DateTimeField';
 import { IntakeWarnings } from './IntakeWarnings';
 import type { Palette } from './theme';
-import { useAppTheme, useStyles } from './ThemeProvider';
+import { useStyles } from './ThemeProvider';
 
 /** Liste der Einnahmen mit Wirkungsbewertung (gut / mäßig / keine). */
 export function IntakeList({ intakes, onChanged }: { intakes: IntakeWithMed[]; onChanged: () => void }) {

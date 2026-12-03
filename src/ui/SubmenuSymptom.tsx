@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import type { Option } from '@/domain/labels';
 import { Chip, Field, Muted, MultiChips } from './components';
 import { radius, type Palette } from './theme';
-import { useAppTheme, useStyles } from './ThemeProvider';
+import { useStyles } from './ThemeProvider';
 
 /**
  * Begleiterscheinung mit Untermenü: Ein Chip schaltet das Symptom an;

@@ -3,7 +3,7 @@ import { AppState, StyleSheet, Text, View } from 'react-native';
 import { authenticate, getLockSettings, shouldRelock, type LockSettings } from '@/services/appLock';
 import { Button } from './components';
 import type { Palette } from './theme';
-import { useAppTheme, useStyles } from './ThemeProvider';
+import { useStyles } from './ThemeProvider';
 
 type State = 'loading' | 'locked' | 'unlocked';
 

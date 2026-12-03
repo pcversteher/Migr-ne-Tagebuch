@@ -15,11 +15,8 @@ export function IntakeWarnings({ meds, at }: { meds: Medication[]; at: Date }) {
   const time = at.getTime();
 
   useEffect(() => {
+    if (meds.length === 0) return;
     let alive = true;
-    if (meds.length === 0) {
-      setLines([]);
-      return;
-    }
     const when = new Date(time);
     const monthStart = startOfMonth(when).getTime();
     const from = new Date(Math.min(monthStart, time - 24 * 3600_000));
@@ -33,7 +30,7 @@ export function IntakeWarnings({ meds, at }: { meds: Medication[]; at: Date }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ids, time]);
 
-  if (lines.length === 0) return null;
+  if (meds.length === 0 || lines.length === 0) return null;
   return (
     <Notice>
       {lines.map((l) => `• ${l}`).join('\n')}
