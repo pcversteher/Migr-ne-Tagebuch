@@ -4,11 +4,13 @@ import { router, useLocalSearchParams } from 'expo-router';
 import {
   deleteEpisode,
   getEpisode,
+  getOpenEpisode,
   getWeather,
   listEntriesForEpisode,
   listIntakesForEpisode,
   updateEpisode,
 } from '@/db/repo';
+import { isStale, suggestedEnd } from '@/domain/attackTime';
 import { HEADACHE_TYPES } from '@/domain/labels';
 import { formatDuration, fmt, minutesBetween } from '@/lib/dates';
 import { useLoad } from '@/lib/useLoad';
@@ -66,7 +68,7 @@ export default function EpisodeScreen() {
         <Body>Beginn: {fmt.dateTime(episode.startAt)} Uhr</Body>
         <Body>{episode.endAt ? `Ende: ${fmt.dateTime(episode.endAt)} Uhr` : 'Noch nicht beendet'}</Body>
         <Body>
-          Dauer: {formatDuration(duration)}
+          Dauer: {episode.endAt && duration === 0 ? 'unbekannt' : formatDuration(duration)}
           {episode.endAt ? '' : ' (bisher)'} · max. Stärke {features.maxIntensity}
         </Body>
         <Section title="Art des Kopfschmerzes">
@@ -126,6 +128,11 @@ export default function EpisodeScreen() {
             title="Attacke wieder öffnen"
             variant="secondary"
             onPress={async () => {
+              const open = await getOpenEpisode();
+              if (open && open.id !== episodeId) {
+                Alert.alert('Es läuft schon eine Attacke', 'Beende zuerst die laufende Attacke. Es kann nur eine gleichzeitig laufen.');
+                return;
+              }
               await updateEpisode(episodeId, { endAt: null });
               reload();
             }}
@@ -133,6 +140,9 @@ export default function EpisodeScreen() {
         ) : ending ? (
           <>
             <DateTimeField label="Ende der Attacke" value={endTime} minimumDate={new Date(lastIso)} onChange={setEndTime} />
+            {isStale(lastIso, new Date()) ? (
+              <Muted>Der letzte Eintrag ist länger her, deshalb ist sein Zeitpunkt vorgeschlagen. Bitte anpassen, wenn die Attacke länger gedauert hat.</Muted>
+            ) : null}
             <Button
               title="Attacke beenden"
               onPress={async () => {
@@ -147,7 +157,7 @@ export default function EpisodeScreen() {
           <Button
             title="Attacke beenden"
             onPress={() => {
-              setEndTime(new Date());
+              setEndTime(suggestedEnd(lastIso, new Date()));
               setEnding(true);
             }}
           />

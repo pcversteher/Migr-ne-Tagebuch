@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { endOfDay } from 'date-fns';
 import { getDayLog, getWeather, listEntries, listIntakes, saveDayLog } from '@/db/repo';
 import { TRIGGERS } from '@/domain/labels';
 import type { DayLog } from '@/domain/types';
 import { dayKey, fmt, parseDayKey } from '@/lib/dates';
+import { useDraft } from '@/lib/useDraft';
 import { useLoad } from '@/lib/useLoad';
 import { ensureDayWeather } from '@/services/weather/weatherSync';
 import { Button, Card, Chip, Field, Muted, MultiChips, Row, Screen, Section, Title, ToggleRow } from '@/ui/components';
@@ -20,7 +21,6 @@ export default function DayScreen() {
   const { date } = useLocalSearchParams<{ date: string }>();
   // „today“ kommt aus der täglichen Erinnerung (Datum steht beim Planen noch nicht fest)
   const day = !date || date === 'today' ? dayKey(new Date()) : date;
-  const [log, setLog] = useState<DayLog>({ date: day, triggers: [], menstruation: false, sleepHours: null, stress: null, note: '' });
   const [saved, setSaved] = useState(false);
 
   const { data, reload } = useLoad(async () => {
@@ -36,12 +36,11 @@ export default function DayScreen() {
     return { entries, intakes, dayWeather, existing, weather };
   }, [day]);
 
-  // Gespeicherte Angaben übernehmen, sobald (neu) geladen – direkt beim Rendern statt in einem Effekt
-  const [loaded, setLoaded] = useState<DayLog | null>(null);
-  if (data?.existing && data.existing !== loaded) {
-    setLoaded(data.existing);
-    setLog(data.existing);
-  }
+  // Neu geladene Angaben überschreiben keine ungespeicherten Eingaben
+  const { draft: log, edit, setDirty } = useDraft<DayLog>(
+    { date: day, triggers: [], menstruation: false, sleepHours: null, stress: null, note: '' },
+    data?.existing ?? null,
+  );
 
   useEffect(() => {
     ensureDayWeather(day).then(reload).catch(() => {});
@@ -50,7 +49,7 @@ export default function DayScreen() {
 
   const set = <K extends keyof DayLog>(k: K, v: DayLog[K]) => {
     setSaved(false);
-    setLog((l) => ({ ...l, [k]: v }));
+    edit({ [k]: v });
   };
 
   return (
@@ -118,8 +117,14 @@ export default function DayScreen() {
         <Button
           title={saved ? 'Gespeichert ✓' : 'Tagebuch speichern'}
           onPress={async () => {
-            await saveDayLog({ ...log, date: day });
-            setSaved(true);
+            setDirty(false);
+            try {
+              await saveDayLog({ ...log, date: day });
+              setSaved(true);
+            } catch (e) {
+              setDirty(true);
+              Alert.alert('Speichern fehlgeschlagen', e instanceof Error ? e.message : String(e));
+            }
           }}
         />
       </Card>

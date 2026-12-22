@@ -10,7 +10,7 @@ import type { WeatherSnapshot, WeatherTargetType } from '@/domain/types';
 import { dayKey } from '@/lib/dates';
 import { getHomeLocation } from '../location';
 import { fetchBiowetter, type BioResult } from './dwdBiowetter';
-import { fetchWeatherAt } from './openMeteo';
+import { fetchWeatherAt, WeatherHttpError } from './openMeteo';
 import { stimulusIndex } from './weatherIndex';
 
 /**
@@ -20,7 +20,11 @@ import { stimulusIndex } from './weatherIndex';
 export async function requestWeather(targetType: WeatherTargetType, targetRef: string, observedAt: string) {
   const loc = await getHomeLocation();
   if (!loc) return; // kein Standort eingerichtet
-  await queueWeather(targetType, targetRef, observedAt, loc.lat, loc.lon);
+  const existing = await getWeather(targetType, targetRef);
+  // Zeitpunkt unverändert (z. B. nur die Notiz bearbeitet): vorhandenes Wetter behalten
+  if (existing?.status === 'ok' && existing.observedAt === observedAt) return;
+  const sameDay = !!existing && dayKey(existing.observedAt) === dayKey(observedAt);
+  await queueWeather(targetType, targetRef, observedAt, loc.lat, loc.lon, sameDay);
   await syncPendingWeather();
 }
 
@@ -51,9 +55,13 @@ async function doSync() {
   for (const snap of pending) {
     try {
       await loadSnapshot(snap, loc?.dwdZone ?? null);
-    } catch {
-      // Netzfehler: später erneut versuchen; nach 5 Versuchen aufgeben
-      await markWeatherAttempt(snap.id, false);
+    } catch (e) {
+      if (e instanceof WeatherHttpError && e.rejected) {
+        // Anfrage abgelehnt: Versuch zählen (nach 5 aufgeben) und mit dem nächsten weitermachen
+        await markWeatherAttempt(snap.id, false);
+        continue;
+      }
+      // Kein Netz oder Dienst gestört: nicht mitzählen, beim nächsten Öffnen erneut versuchen
       break;
     }
   }
@@ -78,9 +86,10 @@ async function loadSnapshot(snap: WeatherSnapshot, zone: string | null) {
   }
   await completeWeather(snap.id, {
     ...w,
-    bioLevel: bio?.level ?? null,
-    bioText: bio?.text ?? null,
-    bioZone: bio?.zone ?? null,
+    // Ein schon gespeichertes Biowetter nie durch „nicht verfügbar“ ersetzen
+    bioLevel: bio ? bio.level : snap.bioLevel,
+    bioText: bio ? bio.text : snap.bioText,
+    bioZone: bio ? bio.zone : snap.bioZone,
     stimulusIndex: stimulusIndex(w),
   });
 }

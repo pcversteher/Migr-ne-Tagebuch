@@ -121,12 +121,17 @@ const INTAKE_SELECT = `
 
 // ---------- Episoden ----------
 
-export async function createEpisode(startAt: string, headacheType: HeadacheType): Promise<number> {
+export async function createEpisode(
+  startAt: string,
+  headacheType: HeadacheType,
+  endAt: string | null = null,
+): Promise<number> {
   const db = await getDb();
   const r = await db.runAsync(
-    'INSERT INTO episodes (start_at, headache_type) VALUES (?, ?)',
+    'INSERT INTO episodes (start_at, headache_type, end_at) VALUES (?, ?, ?)',
     startAt,
     headacheType,
+    endAt,
   );
   emitEpisodesChanged();
   return r.lastInsertRowId;
@@ -173,8 +178,24 @@ export async function getEpisode(id: number): Promise<Episode | null> {
 
 export async function getOpenEpisode(): Promise<Episode | null> {
   const db = await getDb();
-  const r = await db.getFirstAsync<Row>('SELECT * FROM episodes WHERE end_at IS NULL ORDER BY start_at DESC LIMIT 1');
+  const r = await db.getFirstAsync<Row>('SELECT * FROM episodes WHERE end_at IS NULL ORDER BY start_at DESC, id DESC LIMIT 1');
   return r ? toEpisode(r) : null;
+}
+
+/**
+ * Es soll höchstens eine Attacke laufen: Ältere offene Attacken, die von einer neueren verdeckt
+ * werden, enden mit ihrem letzten Eintrag. Liefert die Anzahl der beendeten Attacken.
+ */
+export async function closeSupersededEpisodes(): Promise<number> {
+  const db = await getDb();
+  const r = await db.runAsync(
+    `UPDATE episodes SET end_at = MAX(start_at,
+       COALESCE((SELECT MAX(recorded_at) FROM symptom_entries s WHERE s.episode_id = episodes.id), start_at))
+     WHERE end_at IS NULL
+       AND id <> (SELECT id FROM episodes WHERE end_at IS NULL ORDER BY start_at DESC, id DESC LIMIT 1)`,
+  );
+  if (r.changes > 0) emitEpisodesChanged();
+  return r.changes;
 }
 
 /** Episoden, die den Zeitraum [fromIso, toIso] berühren. */
@@ -433,20 +454,25 @@ export async function getWeather(targetType: WeatherTargetType, targetRef: strin
   return r ? toWeather(r) : null;
 }
 
-/** Legt einen (noch leeren) Wetter-Snapshot an bzw. setzt ihn auf „pending“ zurück. */
+/**
+ * Legt einen (noch leeren) Wetter-Snapshot an bzw. setzt ihn auf „pending“ zurück.
+ * Mit keepBio bleibt ein vorhandenes Biowetter stehen (es ist später nicht mehr abrufbar).
+ */
 export async function queueWeather(
   targetType: WeatherTargetType,
   targetRef: string,
   observedAt: string,
   lat: number,
   lon: number,
+  keepBio = false,
 ) {
   const db = await getDb();
   await db.runAsync(
     `INSERT INTO weather_snapshots (target_type, target_ref, observed_at, lat, lon, status, attempts)
      VALUES (?,?,?,?,?, 'pending', 0)
      ON CONFLICT(target_type, target_ref) DO UPDATE SET observed_at=excluded.observed_at,
-       lat=excluded.lat, lon=excluded.lon, status='pending', attempts=0`,
+       lat=excluded.lat, lon=excluded.lon, status='pending', attempts=0
+       ${keepBio ? '' : ', bio_level=NULL, bio_text=NULL, bio_zone=NULL'}`,
     targetType,
     targetRef,
     observedAt,
@@ -458,7 +484,7 @@ export async function queueWeather(
 export async function listPendingWeather(limit = 20): Promise<WeatherSnapshot[]> {
   const db = await getDb();
   const rows = await db.getAllAsync<Row>(
-    "SELECT * FROM weather_snapshots WHERE status = 'pending' AND attempts < 5 ORDER BY observed_at LIMIT ?",
+    "SELECT * FROM weather_snapshots WHERE status = 'pending' ORDER BY observed_at LIMIT ?",
     limit,
   );
   return rows.map(toWeather);
@@ -485,11 +511,15 @@ export async function completeWeather(id: number, w: Omit<WeatherSnapshot, 'id' 
   );
 }
 
+/** Nach so vielen erfolglosen Antworten gilt das Wetter als nicht verfügbar. */
+const MAX_WEATHER_ATTEMPTS = 5;
+
+/** Zählt einen Versuch, auf den der Wetterdienst geantwortet hat (fehlendes Netz zählt nicht). */
 export async function markWeatherAttempt(id: number, failed: boolean) {
   const db = await getDb();
   await db.runAsync(
     `UPDATE weather_snapshots SET attempts = attempts + 1,
-      status = CASE WHEN ? = 1 THEN 'failed' ELSE status END WHERE id = ?`,
+      status = CASE WHEN ? = 1 OR attempts + 1 >= ${MAX_WEATHER_ATTEMPTS} THEN 'failed' ELSE status END WHERE id = ?`,
     int(failed),
     id,
   );

@@ -14,6 +14,7 @@ import {
   listIntakesAwaitingEffect,
   saveEntry,
 } from '@/db/repo';
+import { isStale } from '@/domain/attackTime';
 import { backupDue } from '@/domain/backupSchedule';
 import { EFFECT_DELAY_MS, isEffectReminderId, nextEffectDue } from '@/domain/effectReminders';
 import { labelsOf, TRIGGERS } from '@/domain/labels';
@@ -21,7 +22,7 @@ import { dayKey, formatDuration, fmt, minutesBetween } from '@/lib/dates';
 import { useLoad } from '@/lib/useLoad';
 import { getLastBackupAt } from '@/services/reminders';
 import { currentConditions, requestWeather } from '@/services/weather/weatherSync';
-import { Body, Button, Card, Muted, Screen, Section, Title } from '@/ui/components';
+import { Body, Button, Card, Muted, Notice, Screen, Section, Title } from '@/ui/components';
 import { EntryCard } from '@/ui/EntryCard';
 import { IntakeList } from '@/ui/IntakeList';
 import { IntensityPicker } from '@/ui/IntensityPicker';
@@ -47,8 +48,10 @@ export default function TodayScreen() {
       firstRecordedDay(),
     ]);
     const weather = await Promise.all(entries.map((e) => getWeather('entry', String(e.id))));
+    const last = open ? await getLastEntry(open.id) : null;
     return {
       open,
+      stale: !!open && isStale(last?.recordedAt ?? open.startAt, now),
       entries,
       awaiting,
       nextDue: nextEffectDue(recent, now),
@@ -131,6 +134,11 @@ export default function TodayScreen() {
         <Card>
           <Title>Attacke läuft seit {formatDuration(minutesBetween(open.startAt, new Date().toISOString()))}</Title>
           <Muted>Beginn {fmt.dateTime(open.startAt)} Uhr</Muted>
+          {data?.stale ? (
+            <Notice tone="info">
+              Seit über 24 Stunden gibt es keinen Eintrag. Ist die Attacke schon vorbei? Dann beende sie unter „Zur Attacke“.
+            </Notice>
+          ) : null}
           <Section title="Wie stark ist der Schmerz jetzt?">
             <IntensityPicker value={quick} onChange={setQuick} />
           </Section>

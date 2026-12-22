@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import {
+  closeSupersededEpisodes,
   createEpisode,
   deleteEntry,
   getEntry,
   getEpisode,
   getLastEntry,
+  getOpenEpisode,
   listMedications,
   saveEntry,
   updateEpisode,
@@ -24,7 +26,10 @@ import {
   OTHER_SYMPTOMS,
   QUALITIES,
 } from '@/domain/labels';
-import type { HeadacheType, Medication } from '@/domain/types';
+import { probablyOver, relationToOpen, type OpenAttack } from '@/domain/attackTime';
+import type { HeadacheType } from '@/domain/types';
+import { fmt } from '@/lib/dates';
+import { useLoad } from '@/lib/useLoad';
 import { logIntake } from '@/services/intakes';
 import { requestWeather } from '@/services/weather/weatherSync';
 import {
@@ -34,6 +39,7 @@ import {
   Field,
   Muted,
   MultiChips,
+  Notice,
   Screen,
   Section,
   SingleChips,
@@ -81,20 +87,35 @@ export default function EntryScreen() {
   const params = useLocalSearchParams<Params>();
   const entryId = params.entryId ? Number(params.entryId) : undefined;
   const existingEpisodeId = params.episodeId ? Number(params.episodeId) : undefined;
-  const isNewEpisode = !entryId && !existingEpisodeId;
+  const standalone = !entryId && !existingEpisodeId;
 
   const [form, setForm] = useState<EntryInput>(emptyForm(existingEpisodeId ?? 0));
   const [time, setTime] = useState<Date>(initialTime(params.date));
   const [headacheType, setHeadacheType] = useState<HeadacheType>('unclear');
-  const [meds, setMeds] = useState<Medication[]>([]);
+  const [openedAt] = useState(() => new Date());
+  const [open, setOpen] = useState<(OpenAttack & { id: number }) | null>(null);
+  const [joinChoice, setJoinChoice] = useState<'join' | 'new' | null>(null);
+  const [overChoice, setOverChoice] = useState<boolean | null>(null);
+  const [endTime, setEndTime] = useState<Date | null>(null);
+  // Lädt auch neu, wenn man vom Anlegen eines Medikaments zurückkommt
+  const { data: loadedMeds } = useLoad(() => listMedications());
+  const meds = loadedMeds ?? [];
   const [medSel, setMedSel] = useState<number[]>([]);
   const [endEpisode, setEndEpisode] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const set = <K extends keyof EntryInput>(k: K, v: EntryInput[K]) => setForm((f) => ({ ...f, [k]: v }));
 
+  // Läuft schon eine Attacke, gehört ein neuer Eintrag meist dazu – es soll nur eine laufen
+  const relation = standalone ? relationToOpen(open, time) : 'none';
+  const canJoin = relation === 'likely' || relation === 'possible';
+  const join = canJoin && (joinChoice ?? (relation === 'likely' ? 'join' : 'new')) === 'join';
+  const isNewEpisode = standalone && !join;
+  // Vor einer schon laufenden Attacke kann nur eine abgeschlossene liegen
+  const over = isNewEpisode && (relation === 'before' || (overChoice ?? probablyOver(time, openedAt, params.date)));
+  const end = endTime && endTime > time ? endTime : time;
+
   useEffect(() => {
-    listMedications().then(setMeds);
     (async () => {
       if (entryId) {
         const e = await getEntry(entryId);
@@ -110,6 +131,10 @@ export default function EntryScreen() {
           const { id: _id, ...rest } = last;
           setForm({ ...rest, intensity: -1, note: '', recordedAt: new Date().toISOString() });
         }
+      } else {
+        const ep = await getOpenEpisode();
+        const last = ep ? await getLastEntry(ep.id) : null;
+        if (ep) setOpen({ id: ep.id, startAt: ep.startAt, lastAt: last?.recordedAt ?? ep.startAt });
       }
     })();
   }, [entryId, existingEpisodeId]);
@@ -122,9 +147,9 @@ export default function EntryScreen() {
     setSaving(true);
     try {
       const recordedAt = time.toISOString();
-      let episodeId = form.episodeId;
+      let episodeId = join && open ? open.id : form.episodeId;
       if (isNewEpisode) {
-        episodeId = await createEpisode(recordedAt, headacheType);
+        episodeId = await createEpisode(recordedAt, headacheType, over ? end.toISOString() : null);
       } else {
         const ep = await getEpisode(episodeId);
         if (ep && recordedAt < ep.startAt) await updateEpisode(episodeId, { startAt: recordedAt });
@@ -137,13 +162,20 @@ export default function EntryScreen() {
           m?.name ?? 'Medikament',
         );
       }
-      if (endEpisode) await updateEpisode(episodeId, { endAt: recordedAt });
+      if (isNewEpisode) await closeSupersededEpisodes();
+      if (endEpisode) {
+        // Ein nachgetragener Eintrag kann vor dem letzten liegen – das Ende nie davor setzen
+        const last = await getLastEntry(episodeId);
+        await updateEpisode(episodeId, { endAt: last && last.recordedAt > recordedAt ? last.recordedAt : recordedAt });
+      }
       requestWeather('entry', String(id), recordedAt).catch(() => {});
-      if (isNewEpisode) {
+      if (standalone) {
         router.replace({ pathname: '/episode/[id]', params: { id: String(episodeId) } });
       } else {
         router.back();
       }
+    } catch (e) {
+      Alert.alert('Speichern fehlgeschlagen', e instanceof Error ? e.message : String(e));
     } finally {
       setSaving(false);
     }
@@ -174,10 +206,34 @@ export default function EntryScreen() {
           <IntensityPicker value={form.intensity < 0 ? null : form.intensity} onChange={(v) => set('intensity', v)} />
         </Section>
         <DateTimeField label="Zeitpunkt" value={time} onChange={setTime} />
+        {canJoin && open ? (
+          <Section title={`Seit ${fmt.dateTime(open.startAt)} Uhr läuft schon eine Attacke`}>
+            <SingleChips
+              options={[
+                { value: 'join', label: 'Gehört dazu' },
+                { value: 'new', label: 'Eigene Attacke' },
+              ]}
+              value={join ? 'join' : 'new'}
+              onChange={setJoinChoice}
+            />
+            {!join && !over ? <Notice tone="info">Die bisherige Attacke wird mit ihrem letzten Eintrag beendet.</Notice> : null}
+          </Section>
+        ) : null}
         {isNewEpisode ? (
           <Section title="Art des Kopfschmerzes" hint="Wenn du unsicher bist: „Unklar“. Du kannst das später ändern.">
             <SingleChips options={HEADACHE_TYPES} value={headacheType} onChange={setHeadacheType} />
           </Section>
+        ) : null}
+        {isNewEpisode && relation !== 'before' ? (
+          <ToggleRow label="Die Attacke ist schon vorbei" value={over} onChange={setOverChoice} />
+        ) : null}
+        {over ? (
+          <>
+            <DateTimeField label="Ende der Attacke" value={end} minimumDate={time} onChange={setEndTime} />
+            {end.getTime() === time.getTime() ? (
+              <Muted>Bitte das Ende anpassen. Ohne Angabe gilt die Dauer als unbekannt.</Muted>
+            ) : null}
+          </>
         ) : null}
       </Card>
 
@@ -246,7 +302,7 @@ export default function EntryScreen() {
       {!entryId ? (
         <Card>
           <Section title="Akutmedikament jetzt genommen?" hint="Nach 2 Stunden fragt die App auf der Startseite nach der Wirkung – auf Wunsch auch per Benachrichtigung (Einstellungen).">
-            {meds.length ? (
+            {!loadedMeds ? null : meds.length ? (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {meds.map((m) => (
                   <Chip

@@ -156,3 +156,25 @@ describe('Auslöser', () => {
     expect(sleep.withNextDayRate).toBe(1);
   });
 });
+
+describe('Zeitraum und Kalendermonat', () => {
+  const triptans = Array.from({ length: 12 }, (_, i) => intake(at(2026, 11, i + 1), 'triptan'));
+
+  it('erkennt Übergebrauch auch, wenn der Zeitraum mitten im Monat beginnt', () => {
+    const ds = { ...emptyDataset(), intakes: triptans.slice(7) };
+    const s = computeSummary(ds, '2026-11-08', '2026-12-08', triptans);
+    expect(s.overuse).toMatchObject([{ month: '2026-11', days: 12 }]);
+    expect(s.effectiveness[0].count).toBe(5);
+  });
+
+  it('zählt Einnahmen aus dem Puffer vor dem Zeitraum nicht mit', () => {
+    const ds = { ...emptyDataset(), intakes: [intake(at(2026, 11, 29), 'triptan'), intake(at(2026, 12, 2), 'triptan')] };
+    expect(computeSummary(ds, '2026-12-01', '2026-12-20').effectiveness[0].count).toBe(1);
+  });
+
+  it('wertet Ende = Beginn als unbekannte Dauer', () => {
+    const ep = episode({ startAt: at(2026, 12, 1), endAt: at(2026, 12, 1) });
+    const s = computeSummary({ ...emptyDataset(), episodes: [ep], entries: [entry(ep, { recordedAt: ep.startAt })] }, '2026-12-01', '2026-12-20');
+    expect(s).toMatchObject({ headacheDays: 1, avgDurationMin: null });
+  });
+});

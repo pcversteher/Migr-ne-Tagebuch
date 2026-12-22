@@ -59,10 +59,21 @@ export function extractAt(data: HourlyResponse, at: Date): WeatherAtTime | null 
   };
 }
 
+/** Der Wetterdienst hat geantwortet, aber mit einem Fehler (anders als bei fehlendem Netz). */
+export class WeatherHttpError extends Error {
+  constructor(readonly status: number) {
+    super(`Open-Meteo HTTP ${status}`);
+  }
+  /** Die Anfrage selbst wird abgelehnt – ein erneuter Versuch hilft kaum (429 = nur zu viele Anfragen). */
+  get rejected() {
+    return this.status >= 400 && this.status < 500 && this.status !== 429 && this.status !== 408;
+  }
+}
+
 /** Stündliche Werte für den Vortag und den Tag von `at` (auch für Vorhersagetage). */
 export async function fetchHourly(lat: number, lon: number, at: Date): Promise<HourlyResponse> {
   const res = await fetch(buildUrl(lat, lon, at));
-  if (!res.ok) throw new Error(`Open-Meteo HTTP ${res.status}`);
+  if (!res.ok) throw new WeatherHttpError(res.status);
   return (await res.json()) as HourlyResponse;
 }
 

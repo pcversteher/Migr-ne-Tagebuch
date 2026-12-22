@@ -8,7 +8,7 @@ import {
   VISUAL_HALLUCINATIONS,
   type Option,
 } from '@/domain/labels';
-import type { Dataset, SymptomEntry } from '@/domain/types';
+import type { Dataset, IntakeWithMed, SymptomEntry } from '@/domain/types';
 import { dayKey, monthKey } from '@/lib/dates';
 import { triggerAnalysis, weatherAnalysis, type TriggerRow, type WeatherAnalysis } from './correlation';
 import { buildDays, type DaySummary } from './daily';
@@ -88,7 +88,25 @@ function countBy<T extends string>(
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
-export function computeSummary(ds: Dataset, fromDay: string, toDay: string): Summary {
+/**
+ * Auswertung für [fromDay, toDay]. Der Übergebrauch gilt je Kalendermonat – `monthIntakes` sollte
+ * deshalb die Einnahmen der ganzen Monate enthalten, die der Zeitraum berührt.
+ */
+export function computeSummary(
+  ds: Dataset,
+  fromDay: string,
+  toDay: string,
+  monthIntakes: IntakeWithMed[] = ds.intakes,
+): Summary {
+  // Der Datensatz enthält vorne etwas Puffer; gezählt werden nur Einnahmen im Zeitraum
+  const intakes = ds.intakes.filter((i) => {
+    const k = dayKey(i.takenAt);
+    return k >= fromDay && k <= toDay;
+  });
+  const wholeMonths = monthIntakes.filter((i) => {
+    const m = monthKey(dayKey(i.takenAt));
+    return m >= monthKey(fromDay) && m <= monthKey(toDay);
+  });
   const days = buildDays(ds, fromDay, toDay);
 
   // Attacken = Episoden mit Schmerz, die im Zeitraum beginnen
@@ -153,9 +171,9 @@ export function computeSummary(ds: Dataset, fromDay: string, toDay: string): Sum
     },
     acuteMedDays: days.filter((d) => d.medClasses.some((c) => ACUTE_CLASSES.includes(c))).length,
     months: [...months.values()],
-    medicationMonths: medicationByMonth(ds.intakes),
-    overuse: overuseWarnings(ds.intakes),
-    effectiveness: effectiveness(ds.intakes),
+    medicationMonths: medicationByMonth(intakes),
+    overuse: overuseWarnings(wholeMonths),
+    effectiveness: effectiveness(intakes),
     triggers: triggerAnalysis(days),
     weather: weatherAnalysis(days),
     patterns: patternAnalysis(ds, days, fromDay, toDay),

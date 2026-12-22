@@ -137,7 +137,7 @@ export default function StatsScreen() {
             <Notice>
               Hinweis auf möglichen Medikamentenübergebrauch:{'\n'}
               {s.overuse.map((w) => `• ${fmt.month(`${w.month}-01`)}: ${OVERUSE_TEXT[w.kind]} an ${w.days} Tagen (Grenze ${w.threshold})`).join('\n')}
-              {'\n'}Bitte mit deiner Ärztin / deinem Arzt besprechen. Häufige Einnahme von Akutmedikamenten kann selbst Kopfschmerzen
+              {'\n'}Gezählt wird je ganzem Kalendermonat. Bitte mit deiner Ärztin / deinem Arzt besprechen. Häufige Einnahme von Akutmedikamenten kann selbst Kopfschmerzen
               verursachen.
             </Notice>
           ) : null}
@@ -174,7 +174,7 @@ export default function StatsScreen() {
             <VBarChart
               items={s.months.map((m) => ({ label: fmt.month(`${m.month}-01`).slice(0, 3), value: m.headacheDays }))}
             />
-            <Muted>Kopfschmerztage je Monat</Muted>
+            <Muted>Kopfschmerztage je Monat (nur Tage im gewählten Zeitraum)</Muted>
             <HBarList
               items={s.months.map((m) => ({
                 label: `${fmt.month(`${m.month}-01`)}: Akutmedikation`,

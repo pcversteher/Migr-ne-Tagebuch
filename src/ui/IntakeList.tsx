@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { listMedications } from '@/db/repo';
 import { logIntake, rateIntake, removeIntake } from '@/services/intakes';
 import { labelOf, MED_CLASSES, MED_EFFECTS } from '@/domain/labels';
-import type { IntakeWithMed, Medication } from '@/domain/types';
+import type { IntakeWithMed } from '@/domain/types';
 import { fmt } from '@/lib/dates';
+import { useLoad } from '@/lib/useLoad';
 import { Button, Chip, Field, Muted, Row, SingleChips } from './components';
 import { DateTimeField } from './DateTimeField';
 import { IntakeWarnings } from './IntakeWarnings';
@@ -69,16 +70,14 @@ export function IntakeForm({
   defaultTime?: Date;
 }) {
   const styles = useStyles(makeStyles);
-  const [meds, setMeds] = useState<Medication[]>([]);
+  // Lädt auch neu, wenn man vom Anlegen eines Medikaments zurückkommt
+  const { data: meds } = useLoad(() => listMedications());
   const [medId, setMedId] = useState<number | null>(null);
   const [dose, setDose] = useState('');
   const [time, setTime] = useState(defaultTime ?? new Date());
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    listMedications().then(setMeds);
-  }, []);
-
+  if (!meds) return null;
   if (meds.length === 0) {
     return (
       <View style={{ gap: 8 }}>

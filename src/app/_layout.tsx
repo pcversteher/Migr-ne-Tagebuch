@@ -4,6 +4,7 @@ import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { installCrashHandler, recordCrash, takeLastCrash } from '@/services/crashLog';
 import { getDb } from '@/db/database';
+import { closeSupersededEpisodes } from '@/db/repo';
 import { onEpisodesChanged } from '@/lib/changes';
 import {
   configureNotifications,
@@ -102,6 +103,8 @@ export default function RootLayout() {
   useEffect(() => {
     configureNotifications().catch(() => {});
     setupQuickActions();
+    // Ältere, unbemerkt offen gebliebene Attacken beenden (frühere Versionen erlaubten mehrere)
+    closeSupersededEpisodes().catch(() => {});
     // Fälligkeit der Datensicherung bei jedem Start neu berechnen
     scheduleBackupReminder().catch(() => {});
     // Das Antippen einer Erinnerung wird im Tab-Layout behandelt – erst dort gibt es einen Navigator.

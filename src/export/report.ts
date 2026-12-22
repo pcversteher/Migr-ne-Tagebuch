@@ -1,5 +1,5 @@
-import { addDays } from 'date-fns';
-import { firstRecordedDay, latestQuestionnaires, loadDataset } from '@/db/repo';
+import { addDays, endOfMonth, startOfMonth } from 'date-fns';
+import { firstRecordedDay, latestQuestionnaires, listIntakes, loadDataset } from '@/db/repo';
 import type { QuestionnaireResult, QuestionnaireType } from '@/domain/questionnaires';
 import type { Dataset } from '@/domain/types';
 import { parseDayKey } from '@/lib/dates';
@@ -31,17 +31,22 @@ function loadPeriodData(p: Period): Promise<Dataset> {
 /** Lädt Daten, Auswertung (samt Vorzeitraum) und letzte Fragebogen-Ergebnisse für einen Zeitraum. */
 export async function loadPeriod(range: RangeSpec): Promise<RangeData> {
   const period = toPeriod(range);
-  const [ds, first, questionnaires] = await Promise.all([
+  const [ds, first, questionnaires, monthIntakes] = await Promise.all([
     loadPeriodData(period),
     firstRecordedDay(),
     latestQuestionnaires(),
+    // Übergebrauch zählt je Kalendermonat, auch wenn der Zeitraum mitten im Monat beginnt oder endet
+    listIntakes(
+      startOfMonth(parseDayKey(period.fromDay)).toISOString(),
+      endOfMonth(parseDayKey(period.toDay)).toISOString(),
+    ),
   ]);
   let previous: Summary | null = null;
   if (canCompare(period, first)) {
     const prev = previousPeriod(period);
     previous = computeSummary(await loadPeriodData(prev), prev.fromDay, prev.toDay);
   }
-  return { period, ds, summary: computeSummary(ds, period.fromDay, period.toDay), previous, questionnaires };
+  return { period, ds, summary: computeSummary(ds, period.fromDay, period.toDay, monthIntakes), previous, questionnaires };
 }
 
 /** Die letzten `days` Tage (inkl. heute). */

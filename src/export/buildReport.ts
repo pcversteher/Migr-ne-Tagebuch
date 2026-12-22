@@ -88,7 +88,7 @@ export function buildReportHtml(
     const eps = ds.episodes.filter((ep) => d.episodeIds.includes(ep.id));
     const startedToday = eps.filter((ep) => dayKey(ep.startAt) === d.date);
     const durations = startedToday
-      .map((ep) => (ep.endAt ? formatDuration(minutesBetween(ep.startAt, ep.endAt)) : 'offen'))
+      .map((ep) => (!ep.endAt ? 'offen' : ep.endAt > ep.startAt ? formatDuration(minutesBetween(ep.startAt, ep.endAt)) : 'unbekannt'))
       .join(', ');
     const types = [...new Set(eps.map((ep) => labelOf(HEADACHE_TYPES, ep.headacheType)))].join(', ');
     const acc = [
@@ -142,10 +142,10 @@ export function buildReportHtml(
       : '';
 
   const overuse = s.overuse.length
-    ? `<div class="warn"><b>Hinweis auf möglichen Medikamentenübergebrauch</b> (ICHD-3-Grenzwerte, keine Diagnose):<ul>${s.overuse
+    ? `<div class="warn"><b>Hinweis auf möglichen Medikamentenübergebrauch</b> (ICHD-3-Grenzwerte, gezählt je ganzem Kalendermonat, keine Diagnose):<ul>${s.overuse
         .map((w) => `<li>${fmt.month(`${w.month}-01`)}: ${OVERUSE_TEXT[w.kind]} an ${w.days} Tagen (Grenze ${w.threshold})</li>`)
         .join('')}</ul></div>`
-    : '<p>Kein Hinweis auf Medikamentenübergebrauch im Zeitraum.</p>';
+    : '<p>Kein Hinweis auf Medikamentenübergebrauch in den Kalendermonaten des Zeitraums.</p>';
 
   const eff = s.effectiveness.length
     ? `<table><thead><tr><th>Medikament</th><th>Klasse</th><th>Einnahmen</th><th>gut</th><th>mäßig</th><th>keine</th><th>ohne Angabe</th></tr></thead><tbody>${s.effectiveness

@@ -13,6 +13,7 @@ export interface EpisodeFeatures {
   nauseaOrVomiting: boolean;
   photoAndPhono: boolean;
   aura: boolean;
+  /** null, solange die Attacke läuft oder wenn das Ende unbekannt ist (Ende = Beginn) */
   durationMin: number | null;
   /** C (≥ 2 von 4 Schmerzmerkmalen) und D (≥ 1 Begleitmerkmal) erfüllt */
   meetsMigraineFeatures: boolean;
@@ -39,7 +40,7 @@ export function episodeFeatures(episode: Episode, entries: SymptomEntry[]): Epis
     nauseaOrVomiting,
     photoAndPhono,
     aura: any((e) => e.aura.length > 0),
-    durationMin: episode.endAt ? minutesBetween(episode.startAt, episode.endAt) : null,
+    durationMin: episode.endAt ? minutesBetween(episode.startAt, episode.endAt) || null : null,
     meetsMigraineFeatures: maxIntensity > 0 && c && d,
   };
 }
