@@ -1,4 +1,4 @@
-import { extractBio, levelFromText, suggestZone, type DwdFile } from '../dwdBiowetter';
+import { extractBio, isSplitState, levelFromText, suggestZone, type DwdFile } from '../dwdBiowetter';
 import { buildUrl, extractAt, type HourlyResponse } from '../openMeteo';
 import { pressureClass, stimulusIndex } from '../weatherIndex';
 
@@ -114,5 +114,16 @@ describe('DWD-Biowetter', () => {
     expect(suggestZone('Sachsen')).toBe('G');
     expect(suggestZone('Bayern')).toBe('K');
     expect(suggestZone(null)).toBeNull();
+  });
+
+  it('kennt auch die englischen Namen (Handy auf Englisch)', () => {
+    const en: [string, string][] = [
+      ['Lower Saxony', 'D'], ['Saxony', 'G'], ['Saxony-Anhalt', 'G'], ['North Rhine-Westphalia', 'C'], ['Hesse', 'F'],
+      ['Rhineland-Palatinate', 'F'], ['Bavaria', 'K'], ['Thuringia', 'G'], ['Mecklenburg-Western Pomerania', 'B'],
+      ['Baden-Württemberg', 'I'],
+    ];
+    expect(en.map(([n]) => [n, suggestZone(n)])).toEqual(en);
+    expect(isSplitState('Lower Saxony')).toBe(true);
+    expect(isSplitState('Sachsen')).toBe(false);
   });
 });

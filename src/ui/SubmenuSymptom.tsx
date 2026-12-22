@@ -33,13 +33,13 @@ export function SubmenuSymptom<T extends string>({
   return (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row' }}>
-        <Chip label={`${label} ${active ? '▾' : '▸'}`} selected={active} onPress={() => onToggle(!active)} />
+        <Chip label={`${label} ${active ? '▾' : '▸'}`} accessibilityLabel={label} expanded={active} selected={active} onPress={() => onToggle(!active)} />
       </View>
       {active ? (
         <View style={styles.panel}>
           {hint ? <Muted>{hint}</Muted> : null}
           <MultiChips options={options} value={details} onChange={onDetails} />
-          <Field value={note} onChangeText={onNote} placeholder="Beschreibung (optional), z. B. Dauer, Seite, Inhalt" multiline />
+          <Field accessibilityLabel={`${label}: Beschreibung`} value={note} onChangeText={onNote} placeholder="Beschreibung (optional), z. B. Dauer, Seite, Inhalt" multiline />
         </View>
       ) : null}
     </View>

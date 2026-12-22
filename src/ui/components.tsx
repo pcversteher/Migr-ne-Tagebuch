@@ -11,24 +11,34 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Option } from '@/domain/labels';
 import { Icon, type IconName } from './Icon';
 import { radius, spacing, type Palette } from './theme';
 import { useAppTheme, useStyles } from './ThemeProvider';
+import { useKeyboardOverlap } from './useKeyboardOverlap';
 
-export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
+/** Scrollbare Seite; `footer` bleibt am unteren Rand immer sichtbar (z. B. „Speichern“). */
+export function Screen({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   const styles = useStyles(makeStyles);
   const { dark } = useAppTheme();
-  if (!scroll) return <View style={styles.screen}>{children}</View>;
+  const insets = useSafeAreaInsets();
+  const { ref, overlap, onLayout } = useKeyboardOverlap();
   return (
-    <ScrollView
-      style={styles.screenScroll}
-      contentContainerStyle={styles.screenContent}
-      keyboardShouldPersistTaps="handled"
-      indicatorStyle={dark ? 'white' : 'black'}
-    >
-      {children}
-    </ScrollView>
+    <View ref={ref} onLayout={onLayout} style={[styles.screen, { paddingBottom: overlap }]}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={styles.screenContent}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        indicatorStyle={dark ? 'white' : 'black'}
+      >
+        {children}
+      </ScrollView>
+      {footer ? (
+        <View style={[styles.footer, { paddingBottom: spacing.sm + (overlap ? 0 : insets.bottom) }]}>{footer}</View>
+      ) : null}
+    </View>
   );
 }
 
@@ -40,11 +50,11 @@ export function Card({ children, style }: { children: ReactNode; style?: ViewSty
 export function Title({ children, icon }: { children: ReactNode; icon?: IconName }) {
   const styles = useStyles(makeStyles);
   const { colors } = useAppTheme();
-  if (!icon) return <Text style={styles.title}>{children}</Text>;
+  if (!icon) return <Text accessibilityRole="header" style={styles.title}>{children}</Text>;
   return (
     <View style={styles.titleRow}>
       <Icon name={icon} size={22} color={colors.primary} />
-      <Text style={[styles.title, { flex: 1 }]}>{children}</Text>
+      <Text accessibilityRole="header" style={[styles.title, { flex: 1 }]}>{children}</Text>
     </View>
   );
 }
@@ -74,8 +84,11 @@ export function Button({
   loading,
   style,
   icon,
+  accessibilityLabel,
 }: {
   title: string;
+  /** Nur nötig, wenn der Text allein nicht verständlich ist (z. B. „‹“) */
+  accessibilityLabel?: string;
   onPress: () => void;
   icon?: IconName;
   variant?: ButtonVariant;
@@ -95,6 +108,8 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? title}
+      accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
       onPress={onPress}
       disabled={disabled || loading}
       style={({ pressed }) => [
@@ -115,12 +130,27 @@ export function Button({
   );
 }
 
-export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+export function Chip({
+  label,
+  selected,
+  onPress,
+  accessibilityLabel,
+  expanded,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  accessibilityLabel?: string;
+  /** Bei Chips, die etwas aufklappen */
+  expanded?: boolean;
+}) {
   const styles = useStyles(makeStyles);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ selected, expanded }}
+      hitSlop={{ top: 4, bottom: 4 }}
       onPress={onPress}
       style={[styles.chip, selected && styles.chipSelected]}
     >
@@ -178,8 +208,13 @@ export function ToggleRow({ label, value, onChange }: { label: string; value: bo
   const { colors } = useAppTheme();
   return (
     <View style={styles.toggleRow}>
-      <Text style={[styles.body, { flex: 1 }]}>{label}</Text>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.primary, false: colors.border }} />
+      {/* Der Schalter liest die Beschriftung selbst vor */}
+      <Text style={[styles.body, { flex: 1 }]} importantForAccessibility="no" accessibilityElementsHidden>
+        {label}
+      </Text>
+      <Switch
+        accessibilityLabel={label}
+        value={value} onValueChange={onChange} trackColor={{ true: colors.primary, false: colors.border }} />
     </View>
   );
 }
@@ -192,6 +227,7 @@ export function Field(props: TextInputProps & { label?: string }) {
     <View style={{ gap: spacing.xs }}>
       {label ? <Label>{label}</Label> : null}
       <TextInput
+        accessibilityLabel={label ?? rest.placeholder}
         placeholderTextColor={colors.muted}
         keyboardAppearance={dark ? 'dark' : 'light'}
         selectionColor={colors.primary}
@@ -229,7 +265,7 @@ export function Notice({ children, tone = 'warning' }: { children: ReactNode; to
 export function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   const styles = useStyles(makeStyles);
   return (
-    <View style={styles.stat}>
+    <View style={styles.stat} accessible accessibilityLabel={[`${label}: ${value}`, sub].filter(Boolean).join(', ')}>
       <Text style={styles.statValue}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
       {sub ? <Text style={styles.statSub}>{sub}</Text> : null}
@@ -243,7 +279,13 @@ const rowStyle: ViewStyle = { flexDirection: 'row', gap: spacing.sm, alignItems:
 const makeStyles = (colors: Palette) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.bg },
-    screenScroll: { flex: 1, backgroundColor: colors.bg },
+    footer: {
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.sm,
+      backgroundColor: colors.card,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
+    },
     screenContent: { padding: spacing.lg, gap: spacing.lg, paddingBottom: 48 },
     card: {
       backgroundColor: colors.card,
@@ -268,6 +310,8 @@ const makeStyles = (colors: Palette) =>
     buttonText: { fontSize: 16, fontWeight: '600', textAlign: 'center', flexShrink: 1 },
     buttonInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
     chip: {
+      minHeight: 40,
+      justifyContent: 'center',
       paddingVertical: 8,
       paddingHorizontal: 12,
       borderRadius: radius.pill,

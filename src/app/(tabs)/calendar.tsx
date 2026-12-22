@@ -48,15 +48,15 @@ export default function CalendarScreen() {
       <Card>
         {mode === 'month' ? (
           <Row style={{ justifyContent: 'space-between' }}>
-            <Button title="‹" variant="secondary" onPress={() => setMonth((m) => addMonths(m, -1))} />
+            <Button title="‹" accessibilityLabel="Vorheriger Monat" variant="secondary" onPress={() => setMonth((m) => addMonths(m, -1))} />
             <Title>{fmt.month(format(month, 'yyyy-MM-dd'))}</Title>
-            <Button title="›" variant="secondary" disabled={isCurrentMonth} onPress={() => setMonth((m) => addMonths(m, 1))} />
+            <Button title="›" accessibilityLabel="Nächster Monat" variant="secondary" disabled={isCurrentMonth} onPress={() => setMonth((m) => addMonths(m, 1))} />
           </Row>
         ) : (
           <Row style={{ justifyContent: 'space-between' }}>
-            <Button title="‹" variant="secondary" onPress={() => setYear((y) => y - 1)} />
+            <Button title="‹" accessibilityLabel="Vorheriges Jahr" variant="secondary" onPress={() => setYear((y) => y - 1)} />
             <Title>{String(year)}</Title>
-            <Button title="›" variant="secondary" disabled={isCurrentYear} onPress={() => setYear((y) => y + 1)} />
+            <Button title="›" accessibilityLabel="Nächstes Jahr" variant="secondary" disabled={isCurrentYear} onPress={() => setYear((y) => y + 1)} />
           </Row>
         )}
         {!ready ? (

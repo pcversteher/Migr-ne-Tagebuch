@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { installCrashHandler, recordCrash, takeLastCrash } from '@/services/crashLog';
 import { getDb } from '@/db/database';
 import { closeSupersededEpisodes } from '@/db/repo';
+import { clearSharedFiles, KEEP_MS } from '@/export/tempFiles';
 import { onEpisodesChanged } from '@/lib/changes';
 import {
   configureNotifications,
@@ -105,6 +106,8 @@ export default function RootLayout() {
     setupQuickActions();
     // Ältere, unbemerkt offen gebliebene Attacken beenden (frühere Versionen erlaubten mehrere)
     closeSupersededEpisodes().catch(() => {});
+    // Früher geteilte Berichte und Exporte nicht dauerhaft im Zwischenspeicher lassen
+    clearSharedFiles(KEEP_MS);
     // Fälligkeit der Datensicherung bei jedem Start neu berechnen
     scheduleBackupReminder().catch(() => {});
     // Das Antippen einer Erinnerung wird im Tab-Layout behandelt – erst dort gibt es einen Navigator.

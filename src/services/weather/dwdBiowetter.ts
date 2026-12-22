@@ -32,6 +32,12 @@ export function suggestZone(bundesland: string | null | undefined): string | nul
     ['bremen', 'A'],
     ['mecklenburg', 'B'],
     ['nordrhein', 'C'],
+    // Das Betriebssystem liefert den Namen in der Gerätesprache, z. B. auf Englisch
+    ['north rhine', 'C'],
+    ['lower saxony', 'D'],
+    ['saxony-anhalt', 'G'],
+    ['hesse', 'F'],
+    ['rhineland', 'F'],
     ['niedersachsen', 'D'],
     ['berlin', 'E'],
     ['brandenburg', 'E'],
@@ -50,7 +56,13 @@ export function suggestZone(bundesland: string | null | undefined): string | nul
   return map.find(([k]) => b.includes(k))?.[1] ?? null;
 }
 
-export const SPLIT_STATES = ['Niedersachsen', 'Sachsen-Anhalt', 'Baden-Württemberg', 'Bayern'];
+const SPLIT_STATES = ['niedersachsen', 'lower saxony', 'sachsen-anhalt', 'saxony-anhalt', 'baden', 'bayern', 'bavaria'];
+
+/** Verteilt sich das Bundesland auf mehrere DWD-Regionen (Vorschlag bitte prüfen)? */
+export function isSplitState(bundesland: string | null | undefined): boolean {
+  const b = bundesland?.toLowerCase() ?? '';
+  return SPLIT_STATES.some((s) => b.includes(s));
+}
 
 interface DwdItem {
   name: string;

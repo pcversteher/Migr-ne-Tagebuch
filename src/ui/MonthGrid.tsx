@@ -1,6 +1,7 @@
 import { getDay } from 'date-fns';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { dayKey, parseDayKey } from '@/lib/dates';
+import { INTENSITY_LEVELS } from '@/domain/labels';
+import { dayKey, fmt, parseDayKey } from '@/lib/dates';
 import type { DaySummary } from '@/stats/daily';
 import { ACUTE_CLASSES } from '@/stats/medication';
 import { painColor, painTextColor, radius, type Palette } from './theme';
@@ -39,7 +40,15 @@ export function MonthGrid({ days, onPressDay }: { days: DaySummary[]; onPressDay
               <Pressable
                 key={d.date}
                 accessibilityRole="button"
-                accessibilityLabel={`${d.date}${d.headache ? `, Kopfschmerz Stärke ${d.maxIntensity}` : ''}${acute ? ', Medikament' : ''}`}
+                accessibilityLabel={[
+                  fmt.dayLong(d.date),
+                  d.headache ? `${d.migraine ? 'Migräne' : 'Kopfschmerz'} Stärke ${d.maxIntensity}` : '',
+                  acute ? 'Akutmedikament' : '',
+                  d.menstruation ? 'Menstruation' : '',
+                ]
+                  .filter(Boolean)
+                  .join(', ')}
+                accessibilityState={{ disabled: future }}
                 disabled={future}
                 onPress={() => onPressDay(d.date)}
                 style={[styles.cell, styles.day, { backgroundColor: bg, opacity: future ? 0.4 : 1 }, d.date === today && styles.today]}
@@ -64,15 +73,12 @@ export function MonthLegend() {
   const { colors } = useAppTheme();
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-      {[
-        ['leicht', 2],
-        ['mittel', 5],
-        ['stark', 7],
-        ['sehr stark', 9],
-      ].map(([l, v]) => (
-        <View key={l as string} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: painColor(v as number, colors) }} />
-          <Text style={styles.legend}>{l}</Text>
+      {INTENSITY_LEVELS.slice(1).map((l, i) => (
+        <View key={l.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: colors.pain[i + 1] }} />
+          <Text style={styles.legend}>
+            {l.label} ({l.range})
+          </Text>
         </View>
       ))}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>

@@ -1,4 +1,6 @@
 import * as LocalAuthentication from 'expo-local-authentication';
+import { allowScreenCaptureAsync, preventScreenCaptureAsync } from 'expo-screen-capture';
+import { Platform } from 'react-native';
 import { getSetting, setSetting } from '@/db/repo';
 
 // App-Sperre über die Entsperrung des Geräts: Face ID / Touch ID / Fingerabdruck,
@@ -19,6 +21,19 @@ export function getLockSettings() {
 
 export async function saveLockSettings(s: LockSettings) {
   await setSetting(KEY, s);
+}
+
+/**
+ * Android zeigt in der Übersicht der letzten Apps ein Bild der App, bevor sie sich verdecken kann.
+ * Bei eingeschalteter Sperre wird das (samt Bildschirmfotos) unterbunden. Auf dem iPhone genügt die Abdeckung.
+ */
+export async function protectScreen(enabled: boolean) {
+  if (Platform.OS !== 'android') return;
+  try {
+    await (enabled ? preventScreenCaptureAsync('appLock') : allowScreenCaptureAsync('appLock'));
+  } catch {
+    // Zusatzschutz – die Sperre selbst funktioniert auch ohne
+  }
 }
 
 /** Kann das Gerät überhaupt entsperren (Biometrie oder Geräte-Code eingerichtet)? */

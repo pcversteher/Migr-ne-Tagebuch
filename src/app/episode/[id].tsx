@@ -21,15 +21,16 @@ import { EntryCard } from '@/ui/EntryCard';
 import { IntakeForm, IntakeList } from '@/ui/IntakeList';
 
 export default function EpisodeScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, end } = useLocalSearchParams<{ id: string; end?: string }>();
   const episodeId = Number(id);
   const [showIntake, setShowIntake] = useState(false);
-  const [ending, setEnding] = useState(false);
-  const [endTime, setEndTime] = useState(new Date());
+  const [ending, setEnding] = useState(end === '1');
+  const [openedAt] = useState(() => new Date());
+  const [chosenEnd, setChosenEnd] = useState<Date | null>(null);
 
   const { data, reload } = useLoad(async () => {
     const episode = await getEpisode(episodeId);
-    if (!episode) return null;
+    if (!episode) return { episode: null };
     const entries = await listEntriesForEpisode(episodeId);
     const intakes = await listIntakesForEpisode(episodeId);
     const weather = await Promise.all(entries.map((e) => getWeather('entry', String(e.id))));
@@ -44,8 +45,18 @@ export default function EpisodeScreen() {
     );
   }
 
+  if (!data.episode) {
+    return (
+      <Screen>
+        <Muted>Diese Attacke gibt es nicht mehr.</Muted>
+        <Button title="Zurück" variant="secondary" onPress={() => router.back()} />
+      </Screen>
+    );
+  }
+
   const { episode, entries, intakes, weather, features } = data;
   const lastIso = entries.length ? entries[entries.length - 1].recordedAt : episode.startAt;
+  const endTime = chosenEnd ?? suggestedEnd(lastIso, openedAt);
   const duration = minutesBetween(episode.startAt, episode.endAt ?? new Date().toISOString());
 
   const confirmDelete = () =>
@@ -139,7 +150,7 @@ export default function EpisodeScreen() {
           />
         ) : ending ? (
           <>
-            <DateTimeField label="Ende der Attacke" value={endTime} minimumDate={new Date(lastIso)} onChange={setEndTime} />
+            <DateTimeField label="Ende der Attacke" value={endTime} minimumDate={new Date(lastIso)} onChange={setChosenEnd} />
             {isStale(lastIso, new Date()) ? (
               <Muted>Der letzte Eintrag ist länger her, deshalb ist sein Zeitpunkt vorgeschlagen. Bitte anpassen, wenn die Attacke länger gedauert hat.</Muted>
             ) : null}
@@ -157,7 +168,7 @@ export default function EpisodeScreen() {
           <Button
             title="Attacke beenden"
             onPress={() => {
-              setEndTime(suggestedEnd(lastIso, new Date()));
+              setChosenEnd(suggestedEnd(lastIso, new Date()));
               setEnding(true);
             }}
           />

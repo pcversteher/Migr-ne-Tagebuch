@@ -13,6 +13,7 @@ import type { Bucket } from '@/stats/correlation';
 import { HBarList, PainPressureStrip, VBarChart } from '@/ui/Charts';
 import { Body, Button, Card, Chip, Muted, Notice, Row, Screen, Section, Stat, Title } from '@/ui/components';
 import { DateTimeField } from '@/ui/DateTimeField';
+import { WeatherCredit } from '@/ui/WeatherCredit';
 import { useAppTheme } from '@/ui/ThemeProvider';
 
 const RANGES = [30, 90, 180, 365];
@@ -141,6 +142,18 @@ export default function StatsScreen() {
               verursachen.
             </Notice>
           ) : null}
+
+          <Card>
+            <Title>Für den Arzttermin</Title>
+            <Button title="PDF-Bericht teilen" icon="file-pdf-box" onPress={() => run('pdf')} loading={busy === 'pdf'} />
+            <Button title="Rohdaten als CSV" icon="file-delimited-outline" variant="secondary" onPress={() => run('csv')} loading={busy === 'csv'} />
+            <Muted>
+              {range === 'custom'
+                ? `Bericht und Export umfassen ${dayLabel(custom.fromDay)} – ${dayLabel(custom.toDay)}.`
+                : `Bericht und Export umfassen die letzten ${days} Tage.`}
+              {prev ? ' Der Bericht enthält auch den Vergleich mit dem Zeitraum davor.' : ''}
+            </Muted>
+          </Card>
 
           {prev ? (
             <Card>
@@ -313,6 +326,7 @@ export default function StatsScreen() {
                 <Section title="Wetterreiz-Index (Näherung)">
                   <HBarList items={rateBars(s.weather.stimulus)} max={1} />
                 </Section>
+                <WeatherCredit />
                 <Muted>Zusammenhänge sind statistisch erst ab vielen Tagen aussagekräftig und kein Ursachennachweis.</Muted>
               </>
             )}
@@ -338,18 +352,6 @@ export default function StatsScreen() {
               </Muted>
             ) : null}
             <Button title="Fragebögen öffnen" icon="clipboard-list-outline" variant="secondary" onPress={() => router.push('/questionnaires')} />
-          </Card>
-
-          <Card>
-            <Title>Für den Arzttermin</Title>
-            <Button title="PDF-Bericht teilen" icon="file-pdf-box" onPress={() => run('pdf')} loading={busy === 'pdf'} />
-            <Button title="Rohdaten als CSV" icon="file-delimited-outline" variant="secondary" onPress={() => run('csv')} loading={busy === 'csv'} />
-            <Muted>
-              {range === 'custom'
-                ? `Bericht und Export umfassen ${dayLabel(custom.fromDay)} – ${dayLabel(custom.toDay)}.`
-                : `Bericht und Export umfassen die letzten ${days} Tage.`}
-              {prev ? ' Der Bericht enthält auch den Vergleich mit dem Zeitraum davor.' : ''}
-            </Muted>
           </Card>
         </>
       )}

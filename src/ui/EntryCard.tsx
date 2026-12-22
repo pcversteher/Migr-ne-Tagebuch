@@ -59,7 +59,19 @@ export function EntryCard({
   const styles = useStyles(makeStyles);
   const lines = symptomSummary(entry);
   return (
-    <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}>
+    <Pressable
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={[
+        `${showDate ? fmt.dateTime(entry.recordedAt) : fmt.time(entry.recordedAt)} Uhr`,
+        `Stärke ${entry.intensity}, ${intensityLabel(entry.intensity)}`,
+        ...lines,
+        entry.note,
+      ]
+        .filter(Boolean)
+        .join('. ')}
+      onPress={onPress}
+      disabled={!onPress}
+      style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}>
       <IntensityBadge value={entry.intensity} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={styles.head}>

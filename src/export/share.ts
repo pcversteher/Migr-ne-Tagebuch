@@ -33,11 +33,11 @@ export async function sharePdfReport(range: RangeSpec) {
 /** Exportiert alle Rohdaten des Zeitraums als CSV. */
 export async function shareCsv(range: RangeSpec) {
   await ensureSharing();
-  const { ds } = await loadPeriod(range);
+  const { ds, period } = await loadPeriod(range);
   const file = new File(Paths.cache, `migraene-tagebuch-${format(new Date(), 'yyyy-MM-dd')}.csv`);
   if (file.exists) file.delete();
   file.create();
-  await file.write(buildCsv(ds));
+  await file.write(buildCsv(ds, period));
   await Sharing.shareAsync(file.uri, {
     mimeType: 'text/csv',
     UTI: 'public.comma-separated-values-text',

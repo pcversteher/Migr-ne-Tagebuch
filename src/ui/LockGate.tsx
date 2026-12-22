@@ -1,9 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AppState, StyleSheet, Text, View } from 'react-native';
-import { authenticate, getLockSettings, shouldRelock, type LockSettings } from '@/services/appLock';
+import { AppState, BackHandler, Keyboard, Platform, StyleSheet, Text, View } from 'react-native';
+import { FullWindowOverlay } from 'react-native-screens';
+import { authenticate, getLockSettings, protectScreen, shouldRelock, type LockSettings } from '@/services/appLock';
 import { Button } from './components';
+import { Icon } from './Icon';
 import type { Palette } from './theme';
-import { useStyles } from './ThemeProvider';
+import { useAppTheme, useStyles } from './ThemeProvider';
 
 type State = 'loading' | 'locked' | 'unlocked';
 
@@ -19,6 +21,7 @@ export const useLockGate = () => useContext(LockContext);
  */
 export function LockGate({ children }: { children: ReactNode }) {
   const styles = useStyles(makeStyles);
+  const { colors } = useAppTheme();
   const [state, setState] = useState<State>('loading');
   const [hidden, setHidden] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -43,6 +46,7 @@ export function LockGate({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     settings.current = await getLockSettings();
+    await protectScreen(settings.current.enabled);
   }, []);
 
   useEffect(() => {
@@ -86,26 +90,50 @@ export function LockGate({ children }: { children: ReactNode }) {
     return () => sub.remove();
   }, [unlock]);
 
+  const covered = state !== 'unlocked' || hidden;
+  const locked = state === 'locked';
+  useEffect(() => {
+    if (!locked) return;
+    // Gesperrt darf auch die Zurück-Taste nichts an der Seite darunter ändern
+    Keyboard.dismiss();
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => sub.remove();
+  }, [locked]);
+
   return (
     <LockContext.Provider value={{ refresh }}>
       <View style={{ flex: 1 }}>
-        {children}
-        {state !== 'unlocked' || hidden ? (
-          <View style={styles.cover}>
-            <Text style={styles.icon}>🔒</Text>
-            <Text style={styles.title}>Migräne-Tagebuch</Text>
-            {state === 'locked' ? (
-              <>
-                <Text style={styles.text}>Die App ist gesperrt.</Text>
-                {message ? <Text style={styles.error}>{message}</Text> : null}
-                <Button title="Entsperren" onPress={unlock} style={{ alignSelf: 'stretch' }} />
-              </>
-            ) : null}
-          </View>
+        {/* Verdeckte Inhalte auch vor Screenreadern verbergen */}
+        <View
+          style={{ flex: 1 }}
+          accessibilityElementsHidden={covered}
+          importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}
+        >
+          {children}
+        </View>
+        {covered ? (
+          <Overlay>
+            <View style={styles.cover} accessibilityViewIsModal>
+              <Icon name="lock-outline" size={56} color={colors.primary} />
+              <Text style={styles.title}>Migräne-Tagebuch</Text>
+              {state === 'locked' ? (
+                <>
+                  <Text style={styles.text}>Die App ist gesperrt.</Text>
+                  {message ? <Text style={styles.error}>{message}</Text> : null}
+                  <Button title="Entsperren" onPress={unlock} style={{ alignSelf: 'stretch' }} />
+                </>
+              ) : null}
+            </View>
+          </Overlay>
         ) : null}
       </View>
     </LockContext.Provider>
   );
+}
+
+/** Auf dem iPhone liegen modale Seiten (z. B. „Eintrag“) über der App – die Abdeckung muss noch darüber. */
+function Overlay({ children }: { children: ReactNode }) {
+  return Platform.OS === 'ios' ? <FullWindowOverlay>{children}</FullWindowOverlay> : children;
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
@@ -121,7 +149,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     padding: 32,
     gap: 12,
   },
-  icon: { fontSize: 48 },
   title: { fontSize: 22, fontWeight: '700', color: colors.text },
   text: { fontSize: 15, color: colors.muted },
   error: { fontSize: 14, color: colors.danger, textAlign: 'center' },

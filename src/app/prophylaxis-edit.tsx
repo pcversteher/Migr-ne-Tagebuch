@@ -5,6 +5,7 @@ import { deleteProphylaxis, getProphylaxis, saveProphylaxis } from '@/db/repo';
 import { PROPHYLAXIS_CLASSES, STOP_REASONS } from '@/domain/labels';
 import type { Prophylaxis } from '@/domain/types';
 import { dayKey, parseDayKey } from '@/lib/dates';
+import { useUnsavedGuard } from '@/lib/useUnsavedGuard';
 import { Button, Card, Field, Screen, Section, SingleChips, ToggleRow } from '@/ui/components';
 import { DateTimeField } from '@/ui/DateTimeField';
 
@@ -36,7 +37,13 @@ export default function ProphylaxisEditScreen() {
     });
   }, [id]);
 
-  const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
+  const [dirty, setDirty] = useState(false);
+  const release = useUnsavedGuard(dirty);
+  const patch = (p: Partial<Form>) => {
+    setDirty(true);
+    setF((x) => ({ ...x, ...p }));
+  };
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => patch({ [k]: v });
 
   const save = async () => {
     if (!f.name.trim()) {
@@ -47,7 +54,13 @@ export default function ProphylaxisEditScreen() {
       Alert.alert('Datum prüfen', 'Das Ende liegt vor dem Beginn.');
       return;
     }
-    await saveProphylaxis({ ...f, name: f.name.trim() }, id);
+    try {
+      await saveProphylaxis({ ...f, name: f.name.trim() }, id);
+    } catch (e) {
+      Alert.alert('Speichern fehlgeschlagen', e instanceof Error ? e.message : String(e));
+      return;
+    }
+    release();
     router.back();
   };
 
@@ -60,13 +73,14 @@ export default function ProphylaxisEditScreen() {
         style: 'destructive',
         onPress: async () => {
           await deleteProphylaxis(id);
+          release();
           router.back();
         },
       },
     ]);
 
   return (
-    <Screen>
+    <Screen footer={<Button title="Speichern" icon="check" onPress={save} />}>
       <Stack.Screen options={{ title: id ? 'Dauermedikation bearbeiten' : 'Neue Dauermedikation' }} />
       <Card>
         <Field label="Medikament" value={f.name} onChangeText={(v) => set('name', v)} placeholder="z. B. Metoprolol" />
@@ -81,7 +95,7 @@ export default function ProphylaxisEditScreen() {
         <ToggleRow
           label="Abgesetzt / beendet"
           value={f.endDate != null}
-          onChange={(v) => setF((x) => ({ ...x, endDate: v ? dayKey(new Date()) : null, stopReason: v ? x.stopReason : null }))}
+          onChange={(v) => patch({ endDate: v ? dayKey(new Date()) : null, stopReason: v ? f.stopReason : null })}
         />
         {f.endDate ? (
           <>
@@ -104,7 +118,6 @@ export default function ProphylaxisEditScreen() {
         <Field label="Notiz" value={f.note} onChangeText={(v) => set('note', v)} placeholder="optional" multiline />
       </Card>
 
-      <Button title="Speichern" onPress={save} />
       {id ? <Button title="Löschen" variant="ghost" onPress={remove} /> : null}
     </Screen>
   );

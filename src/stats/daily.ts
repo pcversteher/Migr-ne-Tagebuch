@@ -108,10 +108,13 @@ export function buildDays(ds: Dataset, fromDay: string, toDay: string): DaySumma
       if (!d) continue;
       const own = (entriesByDay.get(date) ?? []).filter((e) => e.episodeId === ep.id);
       const dayMax = own.length ? Math.max(...own.map((e) => e.intensity)) : f.maxIntensity;
-      d.headache = d.headache || dayMax > 0 || own.length === 0;
       d.maxIntensity = Math.max(d.maxIntensity, dayMax);
-      d.migraine = d.migraine || ep.headacheType === 'migraine';
-      d.migraineLike = d.migraineLike || f.meetsMigraineFeatures;
+      // Migränetage sind immer auch Kopfschmerztage: Tage nur mit Stärke 0 zählen bei beiden nicht
+      if (dayMax > 0) {
+        d.headache = true;
+        d.migraine = d.migraine || ep.headacheType === 'migraine';
+        d.migraineLike = d.migraineLike || f.meetsMigraineFeatures;
+      }
       d.episodeIds.push(ep.id);
     }
   }

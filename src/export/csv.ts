@@ -15,7 +15,7 @@ import {
   TRIGGERS,
 } from '@/domain/labels';
 import type { Dataset } from '@/domain/types';
-import { fmt } from '@/lib/dates';
+import { dayKey, fmt } from '@/lib/dates';
 
 // CSV mit Semikolon und Dezimalkomma (öffnet direkt in deutschem Excel), UTF-8 mit BOM.
 
@@ -32,11 +32,14 @@ const HEADER = [
   'Temperatur (°C)', 'Luftdruck (hPa)', 'Druckänderung 24h (hPa)', 'Biowetter Migräne', 'Wetterreiz-Index', 'Notiz',
 ];
 
-export function buildCsv(ds: Dataset): string {
+/** Rohdaten als CSV; mit `period` nur Zeilen im Zeitraum (der Datensatz enthält vorne etwas Puffer). */
+export function buildCsv(ds: Dataset, period?: { fromDay: string; toDay: string }): string {
+  const inPeriod = (day: string) => !period || (day >= period.fromDay && day <= period.toDay);
   const rows: unknown[][] = [];
   const epById = new Map(ds.episodes.map((e) => [e.id, e]));
 
   for (const e of ds.entries) {
+    if (!inPeriod(dayKey(e.recordedAt))) continue;
     const ep = epById.get(e.episodeId);
     const w = ds.weather.find((x) => x.targetType === 'entry' && x.targetRef === String(e.id) && x.status === 'ok');
     rows.push([
@@ -55,6 +58,7 @@ export function buildCsv(ds: Dataset): string {
     ]);
   }
   for (const i of ds.intakes) {
+    if (!inPeriod(dayKey(i.takenAt))) continue;
     rows.push([
       'Medikament', fmt.date(i.takenAt), fmt.time(i.takenAt), i.episodeId ?? '', '', '', '', '', '', '', '', '', '',
       i.medName, labelOf(MED_CLASSES, i.medClass), i.dose, i.effect ? labelOf(MED_EFFECTS, i.effect) : '',
@@ -62,6 +66,7 @@ export function buildCsv(ds: Dataset): string {
     ]);
   }
   for (const d of ds.dayLogs) {
+    if (!inPeriod(d.date)) continue;
     const w = ds.weather.find((x) => x.targetType === 'day' && x.targetRef === d.date && x.status === 'ok');
     rows.push([
       'Tagebuch', fmt.date(new Date(`${d.date}T12:00:00`)), '', '', '', '', '', '', '', '', '', '', '', '', '', '', '',

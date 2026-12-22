@@ -1,6 +1,6 @@
 # Datenschutzerklärung – Migräne-Tagebuch
 
-Stand: 3. Dezember 2026
+Stand: 22. Dezember 2026
 
 ## Kurz zusammengefasst
 
@@ -42,7 +42,7 @@ Die Anfragen enthalten keine Angaben zu deinen Kopfschmerzen oder Medikamenten. 
 
 ## Standort
 
-Die App greift nur auf deinen Standort zu, wenn du in den Einstellungen „Standort per GPS ermitteln“ antippst und die Berechtigung erteilst (Art. 6 Abs. 1 lit. a DSGVO). Es gibt keine Standortabfrage im Hintergrund.
+Die App greift nur auf deinen Standort zu, wenn du in den Einstellungen „Ungefähren Standort ermitteln“ antippst und die Berechtigung erteilst (Art. 6 Abs. 1 lit. a DSGVO). Auf Android fragt die App nur die Berechtigung für den ungefähren Standort an. Es gibt keine Standortabfrage im Hintergrund.
 
 Der ermittelte Standort wird sofort auf etwa 1 km gerundet und nur so gespeichert. Für den Ortsnamen werden die gerundeten Koordinaten an den Ortsdienst deines Betriebssystems übermittelt (bei Android in der Regel Google, beim iPhone Apple). Die Berechtigung kannst du jederzeit in den Systemeinstellungen widerrufen.
 
@@ -52,7 +52,7 @@ Erinnerungen werden ausschließlich auf deinem Gerät geplant und angezeigt. Es 
 
 ## App-Sperre
 
-Für die App-Sperre nutzt die App die Entsperrfunktion deines Geräts (Face ID, Fingerabdruck oder Geräte-Code). Die Prüfung übernimmt das Betriebssystem. Die App erhält nur die Information „erfolgreich“ oder „nicht erfolgreich“ und speichert keine biometrischen Daten.
+Für die App-Sperre nutzt die App die Entsperrfunktion deines Geräts (Face ID, Fingerabdruck oder Geräte-Code). Die Prüfung übernimmt das Betriebssystem. Die App erhält nur die Information „erfolgreich“ oder „nicht erfolgreich“ und speichert keine biometrischen Daten. Auf Android sind bei eingeschalteter App-Sperre Bildschirmfotos der App und die Vorschau in der App-Übersicht gesperrt.
 
 ## Widget (Android)
 
@@ -72,7 +72,7 @@ Wird die App durch einen Fehler beendet, merkt sie sich die Fehlermeldung (ohne 
 
 ## Speicherdauer und Löschung
 
-Deine Daten bleiben gespeichert, bis du sie löschst. Einzelne Einträge kannst du in der App löschen, alle Daten unter Einstellungen › „Alle Daten löschen“. Beim Deinstallieren der App werden alle in der App gespeicherten Daten entfernt. Dateien, die du exportiert oder geteilt hast, bleiben an dem Ort, an dem du sie abgelegt hast.
+Deine Daten bleiben gespeichert, bis du sie löschst. Einzelne Einträge kannst du in der App löschen, alle Daten unter Einstellungen › „Alle Daten löschen“ (auch Heimatort und Erinnerungen; nur die Einstellungen zu Ansicht und App-Sperre bleiben). Beim Teilen erstellte Berichte und Exporte entfernt die App aus ihrem Zwischenspeicher, sobald sie bei einem App-Start älter als einen Tag sind. Beim Deinstallieren der App werden alle in der App gespeicherten Daten entfernt. Dateien, die du exportiert oder geteilt hast, bleiben an dem Ort, an dem du sie abgelegt hast.
 
 ## Deine Rechte
 

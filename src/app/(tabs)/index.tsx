@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AppState } from 'react-native';
+import { Alert, AppState } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { router, useFocusEffect } from 'expo-router';
 import { endOfDay, startOfDay } from 'date-fns';
@@ -13,8 +13,9 @@ import {
   listIntakes,
   listIntakesAwaitingEffect,
   saveEntry,
+  updateEpisode,
 } from '@/db/repo';
-import { isStale } from '@/domain/attackTime';
+import { isStale, suggestedEnd } from '@/domain/attackTime';
 import { backupDue } from '@/domain/backupSchedule';
 import { EFFECT_DELAY_MS, isEffectReminderId, nextEffectDue } from '@/domain/effectReminders';
 import { labelsOf, TRIGGERS } from '@/domain/labels';
@@ -26,6 +27,7 @@ import { Body, Button, Card, Muted, Notice, Screen, Section, Title } from '@/ui/
 import { EntryCard } from '@/ui/EntryCard';
 import { IntakeList } from '@/ui/IntakeList';
 import { IntensityPicker } from '@/ui/IntensityPicker';
+import { WeatherCredit } from '@/ui/WeatherCredit';
 import { WeatherSummary } from '@/ui/WeatherInfo';
 
 type Conditions = Awaited<ReturnType<typeof currentConditions>>;
@@ -51,6 +53,7 @@ export default function TodayScreen() {
     const last = open ? await getLastEntry(open.id) : null;
     return {
       open,
+      lastAt: last?.recordedAt ?? open?.startAt ?? null,
       stale: !!open && isStale(last?.recordedAt ?? open.startAt, now),
       entries,
       awaiting,
@@ -128,6 +131,35 @@ export default function TodayScreen() {
 
   const open = data?.open ?? null;
 
+  const endAttack = () => {
+    if (!open || !data?.lastAt) return;
+    const lastAt = data.lastAt;
+    const now = new Date();
+    const suggested = suggestedEnd(lastAt, now).toISOString();
+    const end = suggested < lastAt ? lastAt : suggested;
+    Alert.alert(
+      'Attacke beenden?',
+      data.stale
+        ? `Als Ende wird der letzte Eintrag vorgeschlagen: ${fmt.dateTime(end)} Uhr.`
+        : `Als Ende wird jetzt gespeichert: ${fmt.dateTime(end)} Uhr.`,
+      [
+        { text: 'Abbrechen', style: 'cancel' },
+        {
+          text: 'Andere Uhrzeit',
+          onPress: () => router.push({ pathname: '/episode/[id]', params: { id: String(open.id), end: '1' } }),
+        },
+        {
+          text: 'Beenden',
+          onPress: async () => {
+            await updateEpisode(open.id, { endAt: end });
+            setQuick(null);
+            reload();
+          },
+        },
+      ],
+    );
+  };
+
   return (
     <Screen>
       {open ? (
@@ -136,7 +168,7 @@ export default function TodayScreen() {
           <Muted>Beginn {fmt.dateTime(open.startAt)} Uhr</Muted>
           {data?.stale ? (
             <Notice tone="info">
-              Seit über 24 Stunden gibt es keinen Eintrag. Ist die Attacke schon vorbei? Dann beende sie unter „Zur Attacke“.
+              Seit über 24 Stunden gibt es keinen Eintrag. Ist die Attacke schon vorbei? Dann beende sie hier.
             </Notice>
           ) : null}
           <Section title="Wie stark ist der Schmerz jetzt?">
@@ -144,13 +176,20 @@ export default function TodayScreen() {
           </Section>
           <Button title="Stärke speichern" icon="check" disabled={quick == null} loading={savingQuick} onPress={saveQuick} />
           <Button
-            title="Ausführlicher Eintrag / Medikament"
+            title="Medikament genommen"
             icon="pill"
+            variant="secondary"
+            onPress={() => router.push('/intake')}
+          />
+          <Button title="Attacke beenden" icon="flag-checkered" variant="secondary" onPress={endAttack} />
+          <Button
+            title="Ausführlicher Eintrag"
+            icon="notebook-edit-outline"
             variant="secondary"
             onPress={() => router.push({ pathname: '/entry', params: { episodeId: String(open.id) } })}
           />
           <Button
-            title="Zur Attacke (beenden, Verlauf)"
+            title="Verlauf ansehen"
             variant="ghost"
             onPress={() => router.push({ pathname: '/episode/[id]', params: { id: String(open.id) } })}
           />
@@ -159,6 +198,7 @@ export default function TodayScreen() {
         <Card>
           <Title>Wie geht es dir?</Title>
           <Button title="Kopfschmerz eintragen" icon="head-alert-outline" onPress={() => router.push('/entry')} />
+          <Button title="Medikament genommen" icon="pill" variant="secondary" onPress={() => router.push('/intake')} />
           <Muted>Du kannst über den Tag beliebig viele Verlaufseinträge hinzufügen.</Muted>
         </Card>
       )}
@@ -244,6 +284,7 @@ export default function TodayScreen() {
             ) : (
               <Muted>Keine aktuellen Wetterdaten.</Muted>
             )}
+            <WeatherCredit />
             {!conditions.location.dwdZone ? <Muted>Für Biowetter bitte in den Einstellungen die DWD-Region wählen.</Muted> : null}
           </>
         )}

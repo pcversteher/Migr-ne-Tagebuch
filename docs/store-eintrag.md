@@ -103,7 +103,7 @@ Grundlage ist die Datenschutzerklärung. Google zählt alles als „erhoben“, 
 | Werden alle Daten bei der Übertragung verschlüsselt? | Ja (nur HTTPS) |
 | Können Nutzer das Löschen ihrer Daten beantragen? | Nicht zutreffend bzw. „Nein“ – es gibt kein Konto und keine Daten beim Anbieter. Löschen geht direkt in der App. |
 | **Standort › Ungefährer Standort** | **Erhoben:** ja. **Geteilt:** nein (Open-Meteo verarbeitet die Abfrage nur, um das Wetter zurückzugeben). **Nur flüchtig verarbeitet:** ja. **Erforderlich oder optional:** optional (ohne Heimatort gibt es keine Wetterabfragen). **Zweck:** App-Funktionen. |
-| Genauer Standort | Nicht erhoben. GPS wird auf dem Gerät sofort auf ca. 1 km gerundet, nur das wird gesendet. |
+| Genauer Standort | Nicht erhoben. Die App fragt auf Android nur den ungefähren Standort an und rundet ihn auf ca. 1 km, nur das wird gesendet. |
 | Gesundheit und Fitness | Nicht erhoben (bleibt auf dem Gerät). |
 | App-Aktivitäten, App-Infos und -Leistung, Geräte-IDs | Nicht erhoben (keine Analyse, keine Absturzberichte). |
 | Alle übrigen Kategorien | Nicht erhoben. |
@@ -130,7 +130,7 @@ Angeben, dass die App **kein** zugelassenes Medizinprodukt ist und keine Diagnos
 | Nachrichten-App | Nein |
 | Behörden-App | Nein |
 | Finanzfunktionen | Keine |
-| Berechtigung „Standort“ | Nur im Vordergrund, wenn man „Standort per GPS ermitteln“ antippt. Kein Hintergrund-Standort. |
+| Berechtigung „Standort“ | Nur im Vordergrund, wenn man „Ungefähren Standort ermitteln“ antippt. Kein Hintergrund-Standort. |
 
 ### Grafiken
 

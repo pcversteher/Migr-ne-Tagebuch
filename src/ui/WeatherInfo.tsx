@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { WeatherSnapshot } from '@/domain/types';
 import { BIO_LEVEL_LABEL } from '@/services/weather/dwdBiowetter';
 import { STIMULUS_LABEL } from '@/services/weather/weatherIndex';
+import { Icon } from './Icon';
 import type { Palette } from './theme';
 import { useAppTheme, useStyles } from './ThemeProvider';
 
@@ -43,7 +44,10 @@ export function WeatherSummary({ w, compact }: { w: WeatherValues; compact?: boo
         : null;
   return (
     <View style={{ gap: 2 }}>
-      <Text style={compact ? styles.muted : styles.body}>☁︎ {parts.join(' · ') || 'keine Daten'}</Text>
+      <View style={styles.line}>
+        <Icon name="weather-partly-cloudy" size={compact ? 14 : 18} color={colors.muted} />
+        <Text style={[compact ? styles.muted : styles.body, { flex: 1 }]}>{parts.join(' · ') || 'keine Daten'}</Text>
+      </View>
       {bio ? (
         <Text style={[compact ? styles.muted : styles.body, (w.bioLevel ?? 0) >= 2 && { color: colors.danger }]}>{bio}</Text>
       ) : null}
@@ -53,5 +57,6 @@ export function WeatherSummary({ w, compact }: { w: WeatherValues; compact?: boo
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
   muted: { fontSize: 13, color: colors.muted },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   body: { fontSize: 15, color: colors.text },
 });

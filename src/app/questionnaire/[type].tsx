@@ -15,6 +15,7 @@ import {
   type QuestionnaireType,
 } from '@/domain/questionnaires';
 import { loadRange } from '@/export/report';
+import { useUnsavedGuard } from '@/lib/useUnsavedGuard';
 import { Body, Button, Card, Chip, Field, Muted, Notice, Screen, Title } from '@/ui/components';
 
 const toNum = (s: string) => (s.trim() === '' ? NaN : Number(s.replace(',', '.')));
@@ -61,7 +62,12 @@ function MidasForm() {
       .catch(() => {});
   }, []);
 
-  const set = (i: number, v: string) => setValues((arr) => arr.map((x, j) => (j === i ? v.replace(/[^0-9]/g, '') : x)));
+  const [dirty, setDirty] = useState(false);
+  const release = useUnsavedGuard(dirty);
+  const set = (i: number, v: string) => {
+    setDirty(true);
+    setValues((arr) => arr.map((x, j) => (j === i ? v.replace(/[^0-9]/g, '') : x)));
+  };
 
   const save = async () => {
     const nums = values.map(toNum);
@@ -72,6 +78,7 @@ function MidasForm() {
     const answers = nums.map((n) => (Number.isFinite(n) ? n : -1));
     const r = scoreMidas(answers);
     await saveQuestionnaire({ type: 'midas', completedAt: new Date().toISOString(), answers, score: r.score, grade: r.grade });
+    release();
     Alert.alert(`MIDAS: ${r.score} Punkte (Grad ${r.grade})`, r.label, [{ text: 'OK', onPress: () => router.back() }]);
   };
 
@@ -82,14 +89,14 @@ function MidasForm() {
           <Body>
             {i + 1}. {q}
           </Body>
-          <Field value={values[i]} onChangeText={(v) => set(i, v)} keyboardType="number-pad" placeholder="Tage (0–90)" maxLength={2} />
+          <Field accessibilityLabel={q} value={values[i]} onChangeText={(v) => set(i, v)} keyboardType="number-pad" placeholder="Tage (0–90)" maxLength={2} />
         </Card>
       ))}
       <Card>
         <Body>A. {MIDAS_EXTRA.a}</Body>
-        <Field value={values[5]} onChangeText={(v) => set(5, v)} keyboardType="number-pad" placeholder="Tage" maxLength={2} />
+        <Field accessibilityLabel={MIDAS_EXTRA.a} value={values[5]} onChangeText={(v) => set(5, v)} keyboardType="number-pad" placeholder="Tage" maxLength={2} />
         <Body>B. {MIDAS_EXTRA.b}</Body>
-        <Field value={values[6]} onChangeText={(v) => set(6, v)} keyboardType="number-pad" placeholder="0–10" maxLength={2} />
+        <Field accessibilityLabel={MIDAS_EXTRA.b} value={values[6]} onChangeText={(v) => set(6, v)} keyboardType="number-pad" placeholder="0–10" maxLength={2} />
         {prefilled ? <Muted>A und B wurden aus deinem Tagebuch der letzten 90 Tage vorgeschlagen und fließen nicht in die Punktzahl ein.</Muted> : null}
       </Card>
       <Button title="Auswerten und speichern" onPress={save} />
@@ -99,6 +106,7 @@ function MidasForm() {
 
 function Hit6Form() {
   const [answers, setAnswers] = useState<(number | null)[]>(Array(6).fill(null));
+  const release = useUnsavedGuard(answers.some((a) => a != null));
   const complete = answers.every((a) => a != null);
 
   const save = async () => {
@@ -106,6 +114,7 @@ function Hit6Form() {
     const pts = answers as number[];
     const r = scoreHit6(pts);
     await saveQuestionnaire({ type: 'hit6', completedAt: new Date().toISOString(), answers: pts, score: r.score, grade: r.grade });
+    release();
     Alert.alert(`HIT-6: ${r.score} Punkte`, r.label, [{ text: 'OK', onPress: () => router.back() }]);
   };
 

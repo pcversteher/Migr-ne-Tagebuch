@@ -8,6 +8,7 @@ import type { DayLog } from '@/domain/types';
 import { dayKey, fmt, parseDayKey } from '@/lib/dates';
 import { useDraft } from '@/lib/useDraft';
 import { useLoad } from '@/lib/useLoad';
+import { useUnsavedGuard } from '@/lib/useUnsavedGuard';
 import { ensureDayWeather } from '@/services/weather/weatherSync';
 import { Button, Card, Chip, Field, Muted, MultiChips, Row, Screen, Section, Title, ToggleRow } from '@/ui/components';
 import { EntryCard } from '@/ui/EntryCard';
@@ -37,7 +38,7 @@ export default function DayScreen() {
   }, [day]);
 
   // Neu geladene Angaben überschreiben keine ungespeicherten Eingaben
-  const { draft: log, edit, setDirty } = useDraft<DayLog>(
+  const { draft: log, dirty, edit, setDirty } = useDraft<DayLog>(
     { date: day, triggers: [], menstruation: false, sleepHours: null, stress: null, note: '' },
     data?.existing ?? null,
   );
@@ -52,8 +53,28 @@ export default function DayScreen() {
     edit({ [k]: v });
   };
 
+  useUnsavedGuard(dirty);
+  const save = async () => {
+    setDirty(false);
+    try {
+      await saveDayLog({ ...log, date: day });
+      setSaved(true);
+    } catch (e) {
+      setDirty(true);
+      Alert.alert('Speichern fehlgeschlagen', e instanceof Error ? e.message : String(e));
+    }
+  };
+
   return (
-    <Screen>
+    <Screen
+      footer={
+        dirty ? (
+          <Button title="Tagebuch speichern" icon="check" onPress={save} />
+        ) : saved ? (
+          <Muted style={{ textAlign: 'center', paddingVertical: 12 }}>Tagebuch gespeichert ✓</Muted>
+        ) : null
+      }
+    >
       <Stack.Screen options={{ title: fmt.dayShort(day) }} />
       <Card>
         <Title>{fmt.dayLong(day)}</Title>
@@ -100,6 +121,7 @@ export default function DayScreen() {
               <Chip
                 key={h}
                 label={h === 4 ? '≤ 4' : h === 10 ? '≥ 10' : String(h)}
+                accessibilityLabel={`${h === 4 ? 'höchstens 4' : h === 10 ? 'mindestens 10' : h} Stunden Schlaf`}
                 selected={log.sleepHours === h}
                 onPress={() => set('sleepHours', log.sleepHours === h ? null : h)}
               />
@@ -109,24 +131,11 @@ export default function DayScreen() {
         <Section title="Stress">
           <Row style={{ flexWrap: 'wrap' }}>
             {STRESS.map((s, i) => (
-              <Chip key={s} label={s} selected={log.stress === i} onPress={() => set('stress', log.stress === i ? null : i)} />
+              <Chip key={s} label={s} accessibilityLabel={`Stress: ${s}`} selected={log.stress === i} onPress={() => set('stress', log.stress === i ? null : i)} />
             ))}
           </Row>
         </Section>
         <Field label="Notiz" value={log.note} onChangeText={(v) => set('note', v)} placeholder="optional" multiline />
-        <Button
-          title={saved ? 'Gespeichert ✓' : 'Tagebuch speichern'}
-          onPress={async () => {
-            setDirty(false);
-            try {
-              await saveDayLog({ ...log, date: day });
-              setSaved(true);
-            } catch (e) {
-              setDirty(true);
-              Alert.alert('Speichern fehlgeschlagen', e instanceof Error ? e.message : String(e));
-            }
-          }}
-        />
       </Card>
     </Screen>
   );

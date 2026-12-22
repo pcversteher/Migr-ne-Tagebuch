@@ -1,17 +1,27 @@
 import { act } from 'react';
+import { Alert } from 'react-native';
+import { router } from 'expo-router';
 import { createRoot } from 'test-renderer';
+import TodayScreen from '@/app/(tabs)/index';
 import DayScreen from '@/app/day/[date]';
 import EntryScreen from '@/app/entry';
+import MedicationsScreen from '@/app/medications';
 import * as repo from '@/db/repo';
+import { entry } from '@/stats/__tests__/fixtures';
 
 // Ganze Bildschirme mit gespielter Datenbank: Attacken nachtragen, Tagebuch bearbeiten.
 
 let mockParams: Record<string, string> = {};
+const mockGuard = jest.fn();
 const mockFocus = new Set<() => void>();
 jest.mock('expo-router', () => {
   const React = jest.requireActual('react');
   return {
-    router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
+    router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismiss: jest.fn() },
+    usePreventRemove: (on: boolean) => {
+      mockGuard(on);
+      return () => mockGuard(false);
+    },
     Stack: { Screen: () => null },
     useLocalSearchParams: () => mockParams,
     useFocusEffect: (fn: () => void) =>
@@ -22,13 +32,16 @@ jest.mock('expo-router', () => {
       }, [fn]),
   };
 });
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+jest.mock('expo-notifications', () => ({ addNotificationReceivedListener: () => ({ remove() {} }) }));
+jest.mock('@/services/reminders', () => ({ getLastBackupAt: async () => null }));
 jest.mock('@/ui/ThemeProvider', () => {
   const { lightColors } = jest.requireActual('@/ui/theme');
   return { useAppTheme: () => ({ colors: lightColors, dark: false }), useStyles: (f: (c: unknown) => unknown) => f(lightColors) };
 });
 jest.mock('@/ui/Icon', () => ({ Icon: () => null }));
 jest.mock('@/ui/DateTimeField', () => ({ DateTimeField: () => null }));
-jest.mock('@/services/weather/weatherSync', () => ({ requestWeather: async () => {}, ensureDayWeather: async () => {} }));
+jest.mock('@/services/weather/weatherSync', () => ({ requestWeather: async () => {}, ensureDayWeather: async () => {}, currentConditions: async () => null }));
 jest.mock('@/services/intakes', () => ({ logIntake: jest.fn(async () => 1), rateIntake: jest.fn(), removeIntake: jest.fn() }));
 jest.mock('expo-sqlite', () => ({}));
 jest.mock('@/db/repo');
@@ -71,6 +84,9 @@ beforeEach(() => {
   db.listEntries.mockResolvedValue([]);
   db.listIntakes.mockResolvedValue([]);
   db.getWeather.mockResolvedValue(null);
+  db.listIntakesAwaitingEffect.mockResolvedValue([]);
+  db.getDayLog.mockResolvedValue(null);
+  db.firstRecordedDay.mockResolvedValue(null);
 });
 afterEach(() => jest.useRealTimers());
 
@@ -127,5 +143,66 @@ it('behält ungespeicherte Tagebuch-Eingaben beim Neuladen', async () => {
   await s.refocus();
   await s.press('Tagebuch speichern');
   expect(db.saveDayLog).toHaveBeenCalledWith(expect.objectContaining({ triggers: ['alcohol'], sleepHours: 7, stress: 1 }));
+  await s.unmount();
+});
+
+/** Drückt einen Knopf im zuletzt gezeigten Dialog. */
+const answer = (spy: jest.SpyInstance, label: string) =>
+  act(async () => {
+    const buttons = spy.mock.calls.at(-1)?.[2] as { text: string; onPress?: () => void }[];
+    await buttons.find((b) => b.text === label)?.onPress?.();
+  });
+
+it('schützt ungespeicherte Eingaben und gibt nach dem Speichern frei', async () => {
+  const s = await mount(<EntryScreen />);
+  expect(mockGuard).toHaveBeenLastCalledWith(false);
+  await s.press('Stärke 7');
+  expect(mockGuard).toHaveBeenLastCalledWith(true);
+  await s.press('Speichern');
+  expect(mockGuard).toHaveBeenLastCalledWith(false);
+  await s.unmount();
+});
+
+it('löscht mit dem einzigen Eintrag die ganze Attacke', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const only = entry(open(21), { recordedAt: iso(21) });
+  mockParams = { entryId: String(only.id) };
+  db.getEntry.mockResolvedValue(only);
+  db.listEntriesForEpisode.mockResolvedValue([only]);
+  const s = await mount(<EntryScreen />);
+  await s.press('Eintrag löschen');
+  expect(alert.mock.calls[0][0]).toBe('Ganze Attacke löschen?');
+  await answer(alert, 'Löschen');
+  expect(db.deleteEpisode).toHaveBeenCalledWith(7);
+  expect(router.dismiss).toHaveBeenCalledWith(2);
+  await s.unmount();
+});
+
+it('beendet eine Attacke von der Startseite – bei vergessenem Beenden mit dem letzten Eintrag', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  db.getOpenEpisode.mockResolvedValue(open(22));
+  db.getLastEntry.mockResolvedValue(entry(open(22), { recordedAt: iso(22, 8) }));
+  let s = await mount(<TodayScreen />);
+  await s.press('Attacke beenden');
+  await answer(alert, 'Beenden');
+  expect(db.updateEpisode).toHaveBeenLastCalledWith(7, { endAt: now.toISOString() });
+  await s.unmount();
+
+  db.getOpenEpisode.mockResolvedValue(open(10));
+  db.getLastEntry.mockResolvedValue(entry(open(10), { recordedAt: iso(11) }));
+  s = await mount(<TodayScreen />);
+  await s.press('Attacke beenden');
+  await answer(alert, 'Beenden');
+  expect(db.updateEpisode).toHaveBeenLastCalledWith(7, { endAt: iso(11) });
+  await s.unmount();
+});
+
+it('bearbeitet ein vorhandenes Medikament', async () => {
+  db.listMedications.mockResolvedValue([{ id: 1, name: 'Suma', medClass: 'nsaid', defaultDose: '50 mg', active: true, maxPerDay: null }]);
+  const s = await mount(<MedicationsScreen />);
+  await s.press('Suma bearbeiten');
+  await s.press('Triptan');
+  await s.press('Änderungen speichern');
+  expect(db.saveMedication).toHaveBeenCalledWith(expect.objectContaining({ name: 'Suma', medClass: 'triptan', defaultDose: '50 mg' }), 1);
   await s.unmount();
 });

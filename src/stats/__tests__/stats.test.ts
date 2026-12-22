@@ -3,6 +3,7 @@ import { effectiveness, overuseWarnings } from '../medication';
 import { episodeFeatures } from '../migraineCriteria';
 import { computeSummary } from '../summary';
 import { triggerAnalysis } from '../correlation';
+import { buildCsv } from '@/export/csv';
 import { at, emptyDataset, entry, episode, intake } from './fixtures';
 
 describe('Kopfschmerztage', () => {
@@ -177,4 +178,21 @@ describe('Zeitraum und Kalendermonat', () => {
     const s = computeSummary({ ...emptyDataset(), episodes: [ep], entries: [entry(ep, { recordedAt: ep.startAt })] }, '2026-12-01', '2026-12-20');
     expect(s).toMatchObject({ headacheDays: 1, avgDurationMin: null });
   });
+});
+
+it('zählt schmerzfreie Tage einer Migräne weder als Kopfschmerz- noch als Migränetag', () => {
+  const ep = episode({ startAt: at(2026, 12, 1), endAt: at(2026, 12, 2), headacheType: 'migraine' });
+  const ds = {
+    ...emptyDataset(),
+    episodes: [ep],
+    entries: [entry(ep, { recordedAt: at(2026, 12, 1), intensity: 7 }), entry(ep, { recordedAt: at(2026, 12, 2), intensity: 0 })],
+  };
+  expect(computeSummary(ds, '2026-12-01', '2026-12-03')).toMatchObject({ headacheDays: 1, migraineDays: 1 });
+});
+
+it('exportiert nur Zeilen im gewählten Zeitraum', () => {
+  const ds = { ...emptyDataset(), intakes: [intake(at(2026, 11, 29), 'triptan', 1, 'Alt'), intake(at(2026, 12, 2), 'triptan', 1, 'Neu')] };
+  const csv = buildCsv(ds, { fromDay: '2026-12-01', toDay: '2026-12-20' });
+  expect(csv).toContain('Neu');
+  expect(csv).not.toContain('Alt');
 });

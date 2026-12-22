@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert, Platform, View } from 'react-native';
 import { authenticate, DEFAULT_LOCK, getLockSettings, lockAvailable, saveLockSettings, type LockSettings } from '@/services/appLock';
 import { Card, Chip, Muted, Section, Title, ToggleRow } from './components';
 import { updateWidget } from '@/widget/widgetService';
@@ -58,8 +58,8 @@ export function LockCard() {
         </Section>
       ) : null}
       <Muted>
-        Die Entsperrung übernimmt dein Telefon, die App speichert dafür nichts. In Expo Go fragt das iPhone statt Face ID den Code ab;
-        in der installierten App funktioniert Face ID.
+        Die Entsperrung übernimmt dein Telefon, die App speichert dafür nichts.
+        {Platform.OS === 'android' ? ' Solange die Sperre eingeschaltet ist, sind Bildschirmfotos der App nicht möglich.' : ''}
       </Muted>
     </Card>
   );

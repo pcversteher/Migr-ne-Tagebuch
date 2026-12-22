@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import { checkPassword, MIN_PASSWORD_LENGTH } from '@/services/backup/format';
 import { createAndShareBackup, decryptBackup, pickBackup, restoreBackup, type PickedBackup } from '@/services/backup/backup';
 import { fmt } from '@/lib/dates';
 import { useLoad } from '@/lib/useLoad';
-import { getLastBackupAt } from '@/services/reminders';
+import { getLastBackupAt, markBackupDone } from '@/services/reminders';
 import { Body, Button, Card, Field, Muted, Notice, Screen, Title } from '@/ui/components';
 import { useLockGate } from '@/ui/LockGate';
 
+const CLOUD = Platform.OS === 'ios' ? 'iCloud Drive' : 'Google Drive';
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export default function BackupScreen() {
@@ -30,10 +31,23 @@ export default function BackupScreen() {
     setCreating(true);
     try {
       const r = await createAndShareBackup(pw);
-      setPw('');
-      setPw2('');
-      reloadLast();
-      Alert.alert('Sicherung erstellt', `${r.rows} Datensätze wurden verschlüsselt gesichert.`);
+      Alert.alert(
+        'Hast du die Sicherung gespeichert?',
+        `Die Datei enthält ${r.rows} Datensätze. Nur wenn du sie gespeichert oder verschickt hast, sind deine Daten gesichert.`,
+        [
+          { text: 'Nein', style: 'cancel' },
+          {
+            text: 'Ja, gespeichert',
+            onPress: async () => {
+              setPw('');
+              setPw2('');
+              await markBackupDone(r.exportedAt);
+              reloadLast();
+            },
+          },
+        ],
+        { cancelable: false },
+      );
     } catch (e) {
       Alert.alert('Sicherung fehlgeschlagen', errText(e));
     } finally {
@@ -96,7 +110,8 @@ export default function BackupScreen() {
     <Screen>
       <Muted>
         Die Sicherung enthält alle Einträge, Medikamente, Tagebuch, Fragebögen, Wetterdaten und Einstellungen. Sie wird mit deinem
-        Passwort verschlüsselt (AES-256). Speichere die Datei z. B. in iCloud Drive, auf dem Computer oder schicke sie dir selbst.
+        Passwort verschlüsselt (AES-256). Speichere die Datei z. B. in {CLOUD}, auf dem
+        Computer oder schicke sie dir selbst.
       </Muted>
 
       <Card>

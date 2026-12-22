@@ -186,21 +186,26 @@ export function labelsOf<T extends string>(options: Option<T>[], values: T[]): s
   return values.map((v) => labelOf(options, v)).join(', ');
 }
 
-/** Einteilung wie auf dem Kopfschmerzkalender: leicht / mittel / stark. */
-export function intensityCategory(intensity: number): 'none' | 'mild' | 'moderate' | 'severe' {
-  if (intensity <= 0) return 'none';
-  if (intensity <= 3) return 'mild';
-  if (intensity <= 6) return 'moderate';
-  return 'severe';
+/**
+ * Einheitliche Stufen der Schmerzstärke für Text, Farben, Kalender und Arztbericht:
+ * 0 schmerzfrei · 1–3 leicht · 4–6 mittel · 7–8 stark · 9–10 sehr stark.
+ */
+export function intensityLevel(intensity: number): 0 | 1 | 2 | 3 | 4 {
+  if (intensity <= 0) return 0;
+  if (intensity <= 3) return 1;
+  if (intensity <= 6) return 2;
+  if (intensity <= 8) return 3;
+  return 4;
 }
 
-export const INTENSITY_LABEL = {
-  none: 'schmerzfrei',
-  mild: 'leicht',
-  moderate: 'mittel',
-  severe: 'stark',
-} as const;
+export const INTENSITY_LEVELS = [
+  { label: 'schmerzfrei', range: '0' },
+  { label: 'leicht', range: '1–3' },
+  { label: 'mittel', range: '4–6' },
+  { label: 'stark', range: '7–8' },
+  { label: 'sehr stark', range: '9–10' },
+] as const;
 
 export function intensityLabel(intensity: number): string {
-  return INTENSITY_LABEL[intensityCategory(intensity)];
+  return INTENSITY_LEVELS[intensityLevel(intensity)].label;
 }

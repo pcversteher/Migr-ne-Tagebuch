@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import {
+  alignEpisode,
   closeSupersededEpisodes,
   createEpisode,
   deleteEntry,
+  deleteEpisode,
   getEntry,
-  getEpisode,
   getLastEntry,
   getOpenEpisode,
+  listEntriesForEpisode,
   listMedications,
   saveEntry,
   updateEpisode,
@@ -30,6 +32,7 @@ import { probablyOver, relationToOpen, type OpenAttack } from '@/domain/attackTi
 import type { HeadacheType } from '@/domain/types';
 import { fmt } from '@/lib/dates';
 import { useLoad } from '@/lib/useLoad';
+import { useUnsavedGuard } from '@/lib/useUnsavedGuard';
 import { logIntake } from '@/services/intakes';
 import { requestWeather } from '@/services/weather/weatherSync';
 import {
@@ -104,7 +107,20 @@ export default function EntryScreen() {
   const [endEpisode, setEndEpisode] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const set = <K extends keyof EntryInput>(k: K, v: EntryInput[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const [dirty, setDirty] = useState(false);
+  const release = useUnsavedGuard(dirty);
+
+  /** Eingabe übernehmen und als ungespeichert merken */
+  const edited =
+    <T,>(setter: (v: T) => void) =>
+    (v: T) => {
+      setDirty(true);
+      setter(v);
+    };
+  const set = <K extends keyof EntryInput>(k: K, v: EntryInput[K]) => {
+    setDirty(true);
+    setForm((f) => ({ ...f, [k]: v }));
+  };
 
   // Läuft schon eine Attacke, gehört ein neuer Eintrag meist dazu – es soll nur eine laufen
   const relation = standalone ? relationToOpen(open, time) : 'none';
@@ -150,11 +166,9 @@ export default function EntryScreen() {
       let episodeId = join && open ? open.id : form.episodeId;
       if (isNewEpisode) {
         episodeId = await createEpisode(recordedAt, headacheType, over ? end.toISOString() : null);
-      } else {
-        const ep = await getEpisode(episodeId);
-        if (ep && recordedAt < ep.startAt) await updateEpisode(episodeId, { startAt: recordedAt });
       }
       const id = await saveEntry({ ...form, episodeId, recordedAt }, entryId);
+      if (!isNewEpisode) await alignEpisode(episodeId, entryId ? form.recordedAt : null, recordedAt);
       for (const medId of medSel) {
         const m = meds.find((x) => x.id === medId);
         await logIntake(
@@ -169,6 +183,7 @@ export default function EntryScreen() {
         await updateEpisode(episodeId, { endAt: last && last.recordedAt > recordedAt ? last.recordedAt : recordedAt });
       }
       requestWeather('entry', String(id), recordedAt).catch(() => {});
+      release();
       if (standalone) {
         router.replace({ pathname: '/episode/[id]', params: { id: String(episodeId) } });
       } else {
@@ -181,22 +196,40 @@ export default function EntryScreen() {
     }
   };
 
-  const remove = () =>
-    entryId &&
-    Alert.alert('Eintrag löschen?', 'Der Verlaufseintrag wird entfernt.', [
-      { text: 'Abbrechen', style: 'cancel' },
-      {
-        text: 'Löschen',
-        style: 'destructive',
-        onPress: async () => {
-          await deleteEntry(entryId);
-          router.back();
+  const remove = async () => {
+    if (!entryId) return;
+    const { episodeId, recordedAt } = form;
+    // Eine Attacke ohne Einträge hätte keine Aussage mehr – dann die ganze Attacke löschen
+    const only = (await listEntriesForEpisode(episodeId)).length <= 1;
+    Alert.alert(
+      only ? 'Ganze Attacke löschen?' : 'Eintrag löschen?',
+      only
+        ? 'Das ist der einzige Eintrag dieser Attacke. Die Attacke und ihre Medikamenten-Einnahmen werden mit gelöscht.'
+        : 'Der Verlaufseintrag wird entfernt.',
+      [
+        { text: 'Abbrechen', style: 'cancel' },
+        {
+          text: 'Löschen',
+          style: 'destructive',
+          onPress: async () => {
+            if (only) {
+              await deleteEpisode(episodeId);
+            } else {
+              await deleteEntry(entryId);
+              await alignEpisode(episodeId, recordedAt, null);
+            }
+            release();
+            // Bei gelöschter Attacke auch deren Seite darunter schließen
+            if (only) router.dismiss(2);
+            else router.back();
+          },
         },
-      },
-    ]);
+      ],
+    );
+  };
 
   return (
-    <Screen>
+    <Screen footer={<Button title="Speichern" icon="check" onPress={save} loading={saving} />}>
       <Stack.Screen
         options={{ title: entryId ? 'Eintrag bearbeiten' : isNewEpisode ? 'Neue Attacke' : 'Verlaufseintrag' }}
       />
@@ -205,7 +238,7 @@ export default function EntryScreen() {
         <Section title="Wie stark ist der Schmerz?">
           <IntensityPicker value={form.intensity < 0 ? null : form.intensity} onChange={(v) => set('intensity', v)} />
         </Section>
-        <DateTimeField label="Zeitpunkt" value={time} onChange={setTime} />
+        <DateTimeField label="Zeitpunkt" value={time} onChange={edited(setTime)} />
         {canJoin && open ? (
           <Section title={`Seit ${fmt.dateTime(open.startAt)} Uhr läuft schon eine Attacke`}>
             <SingleChips
@@ -214,22 +247,22 @@ export default function EntryScreen() {
                 { value: 'new', label: 'Eigene Attacke' },
               ]}
               value={join ? 'join' : 'new'}
-              onChange={setJoinChoice}
+              onChange={edited(setJoinChoice)}
             />
             {!join && !over ? <Notice tone="info">Die bisherige Attacke wird mit ihrem letzten Eintrag beendet.</Notice> : null}
           </Section>
         ) : null}
         {isNewEpisode ? (
           <Section title="Art des Kopfschmerzes" hint="Wenn du unsicher bist: „Unklar“. Du kannst das später ändern.">
-            <SingleChips options={HEADACHE_TYPES} value={headacheType} onChange={setHeadacheType} />
+            <SingleChips options={HEADACHE_TYPES} value={headacheType} onChange={edited(setHeadacheType)} />
           </Section>
         ) : null}
         {isNewEpisode && relation !== 'before' ? (
-          <ToggleRow label="Die Attacke ist schon vorbei" value={over} onChange={setOverChoice} />
+          <ToggleRow label="Die Attacke ist schon vorbei" value={over} onChange={edited(setOverChoice)} />
         ) : null}
         {over ? (
           <>
-            <DateTimeField label="Ende der Attacke" value={end} minimumDate={time} onChange={setEndTime} />
+            <DateTimeField label="Ende der Attacke" value={end} minimumDate={time} onChange={edited(setEndTime)} />
             {end.getTime() === time.getTime() ? (
               <Muted>Bitte das Ende anpassen. Ohne Angabe gilt die Dauer als unbekannt.</Muted>
             ) : null}
@@ -309,9 +342,10 @@ export default function EntryScreen() {
                     key={m.id}
                     label={`${m.name}${m.defaultDose ? ` ${m.defaultDose}` : ''}`}
                     selected={medSel.includes(m.id)}
-                    onPress={() =>
-                      setMedSel((s) => (s.includes(m.id) ? s.filter((x) => x !== m.id) : [...s, m.id]))
-                    }
+                    onPress={() => {
+                      setDirty(true);
+                      setMedSel((s) => (s.includes(m.id) ? s.filter((x) => x !== m.id) : [...s, m.id]));
+                    }}
                   />
                 ))}
               </View>
@@ -326,14 +360,13 @@ export default function EntryScreen() {
       <Card>
         <Field label="Notiz" value={form.note} onChangeText={(v) => set('note', v)} placeholder="optional" multiline />
         {!entryId && !isNewEpisode ? (
-          <ToggleRow label="Attacke mit diesem Eintrag beenden" value={endEpisode} onChange={setEndEpisode} />
+          <ToggleRow label="Attacke mit diesem Eintrag beenden" value={endEpisode} onChange={edited(setEndEpisode)} />
         ) : null}
         {!entryId && !isNewEpisode && form.intensity === 0 && !endEpisode ? (
           <Muted>Tipp: Bei Stärke 0 kannst du die Attacke direkt beenden.</Muted>
         ) : null}
       </Card>
 
-      <Button title="Speichern" onPress={save} loading={saving} />
       {entryId ? <Button title="Eintrag löschen" variant="ghost" onPress={remove} /> : null}
     </Screen>
   );

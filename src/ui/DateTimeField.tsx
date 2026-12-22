@@ -33,6 +33,7 @@ export function DateTimeField({
       <View style={styles.iosRow}>
         <Text style={styles.label}>{label}</Text>
         <DateTimePicker
+          accessibilityLabel={label}
           value={value}
           mode={mode}
           display="compact"
@@ -46,6 +47,7 @@ export function DateTimeField({
     );
   }
 
+  const shown = mode === 'date' ? fmt.date(value) : `${fmt.dateTime(value.toISOString())} Uhr`;
   const openAndroid = () => {
     DateTimePickerAndroid.open({
       value,
@@ -74,10 +76,8 @@ export function DateTimeField({
   return (
     <View style={{ gap: 4 }}>
       <Text style={styles.label}>{label}</Text>
-      <Pressable accessibilityRole="button" onPress={openAndroid} style={styles.field}>
-        <Text style={styles.value}>
-          {mode === 'date' ? fmt.date(value) : `${fmt.dateTime(value.toISOString())} Uhr`}
-        </Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${shown}, ändern`} onPress={openAndroid} style={styles.field}>
+        <Text style={styles.value}>{shown}</Text>
       </Pressable>
     </View>
   );

@@ -3,6 +3,8 @@ import {
   EXTRA_SYMPTOMS,
   hallucinationLines,
   HEADACHE_TYPES,
+  INTENSITY_LEVELS,
+  intensityLevel,
   labelOf,
   labelsOf,
   LOCATIONS,
@@ -112,7 +114,7 @@ export function buildReportHtml(
       .filter(Boolean)
       .map(esc)
       .join('; ');
-    const cls = d.headache ? `p${Math.min(4, Math.ceil(d.maxIntensity / 2.5))}` : '';
+    const cls = d.headache ? `p${intensityLevel(d.maxIntensity)}` : '';
     const row = `<tr>
       <td>${fmt.dayShort(d.date)}</td>
       <td class="${cls}">${d.headache ? d.maxIntensity : ''}</td>
@@ -191,11 +193,11 @@ export function buildReportHtml(
   th, td { border: 1px solid #d5d8de; padding: 3px 5px; text-align: left; vertical-align: top; }
   th { background: #f0f1f5; }
   .grid td:nth-child(2) { text-align: center; font-weight: bold; width: 34px; }
-  .p1 { background: #FCE9B8; } .p2 { background: #F6C177; } .p3 { background: #E9875B; color: #fff; } .p4 { background: #C2413A; color: #fff; }
+  .p1 { background: #FCE9B8; } .p2 { background: #F6C177; } .p3 { background: #E9875B; } .p4 { background: #C2413A; color: #fff; }
   .kpi { display: flex; flex-wrap: wrap; gap: 6px; } .kpi div { border: 1px solid #d5d8de; border-radius: 6px; padding: 6px 10px; min-width: 120px; }
   .kpi b { display: block; font-size: 14pt; }
   .warn { background: #FDF3E1; border: 1px solid #F3D9A4; padding: 8px; border-radius: 6px; }
-  .small { font-size: 8pt; color: #6b7385; }
+  .small { font-size: 8pt; color: #5f6779; }
   .cols { display: flex; gap: 16px; } .cols > div { flex: 1; }
   tr { page-break-inside: avoid; }
 </style></head><body>
@@ -241,6 +243,7 @@ ${triggers}
 ${weather}
 
 <h2>Kalender</h2>
+<p class="small">Schmerzstärke: ${INTENSITY_LEVELS.slice(1).map((l) => `${l.range} ${l.label}`).join(' · ')}</p>
 ${monthTables}
 
 <p class="small">Selbst erfasste Patientendaten aus der App „Migräne-Tagebuch“. Die Auswertungen sind Hinweise für das ärztliche Gespräch und ersetzen keine Diagnose.</p>

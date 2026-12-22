@@ -267,6 +267,22 @@ export async function saveEntry(input: EntryInput, id?: number): Promise<number>
   return r.lastInsertRowId;
 }
 
+/**
+ * Beginn und Ende einer Attacke nach dem Verschieben (`to`) oder Löschen (`to` = null) eines Eintrags
+ * nachziehen: War der Eintrag der Beginn, gilt jetzt der früheste Eintrag; das Ende liegt nie davor.
+ */
+export async function alignEpisode(episodeId: number, from: string | null, to: string | null) {
+  const [ep, entries] = [await getEpisode(episodeId), await listEntriesForEpisode(episodeId)];
+  if (!ep || entries.length === 0) return;
+  const first = entries[0].recordedAt;
+  const last = entries[entries.length - 1].recordedAt;
+  const startAt = ep.startAt === from || first < ep.startAt ? first : ep.startAt;
+  // Endete die Attacke mit genau diesem Eintrag, wandert das Ende mit ihm mit
+  let endAt = ep.endAt !== null && ep.endAt === from && to !== null ? to : ep.endAt;
+  if (endAt !== null && endAt < last) endAt = last;
+  if (startAt !== ep.startAt || endAt !== ep.endAt) await updateEpisode(episodeId, { startAt, endAt });
+}
+
 export async function deleteEntry(id: number) {
   const db = await getDb();
   await db.runAsync('DELETE FROM symptom_entries WHERE id = ?', id);
@@ -565,6 +581,9 @@ export async function loadDataset(fromIso: string, toIso: string, fromDay: strin
   return { episodes, entries, intakes, dayLogs, weather };
 }
 
+/** Diese Einstellungen enthalten keine persönlichen Daten und bleiben beim Löschen erhalten. */
+const KEPT_SETTINGS = ['appearance', 'appLock'];
+
 export async function deleteAllData() {
   const db = await getDb();
   await db.execAsync(`
@@ -572,6 +591,9 @@ export async function deleteAllData() {
     DELETE FROM day_logs; DELETE FROM weather_snapshots; DELETE FROM medications;
     DELETE FROM questionnaires; DELETE FROM prophylaxis;
   `);
+  await db.runAsync(`DELETE FROM settings WHERE key NOT IN (${KEPT_SETTINGS.map(() => '?').join(', ')})`, ...KEPT_SETTINGS);
+  // Gelöschte Inhalte auch aus der Datenbankdatei entfernen
+  await db.execAsync('VACUUM; PRAGMA wal_checkpoint(TRUNCATE);').catch(() => {});
   emitEpisodesChanged();
 }
 

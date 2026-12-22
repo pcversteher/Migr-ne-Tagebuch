@@ -21,7 +21,7 @@ export function HBarList({ items, max }: { items: BarItem[]; max?: number }) {
   return (
     <View style={{ gap: 8 }}>
       {items.map((it) => (
-        <View key={it.label} style={{ gap: 3 }}>
+        <View key={it.label} style={{ gap: 3 }} accessible accessibilityLabel={`${it.label}: ${it.display ?? it.value}`}>
           <View style={styles.hHeader}>
             <Text style={styles.hLabel} numberOfLines={2}>
               {it.label}
@@ -50,7 +50,7 @@ export function VBarChart({ items, height = 140 }: { items: BarItem[]; height?: 
   return (
     <View style={[styles.vWrap, { height: height + 36 }]}>
       {items.map((it) => (
-        <View key={it.label} style={styles.vCol}>
+        <View key={it.label} style={styles.vCol} accessible accessibilityLabel={`${it.label}: ${it.display ?? it.value}`}>
           <Text style={styles.vValue}>{it.display ?? it.value}</Text>
           <View style={[styles.vBar, { height: (it.value / top) * height, backgroundColor: it.color ?? colors.primary }]} />
           <Text style={styles.vLabel} numberOfLines={1}>
@@ -80,7 +80,11 @@ export function PainPressureStrip({
   const span = Math.max(1, pMax - pMin);
   return (
     <View style={{ gap: 6 }}>
-      <View style={[styles.strip, { height }]}>
+      <View
+        style={[styles.strip, { height }]}
+        accessible
+        accessibilityLabel={`Verlauf über ${days.length} Tage, davon ${days.filter((d) => d.intensity > 0).length} mit Kopfschmerz`}
+      >
         {days.map((d) => (
           <View key={d.date} style={styles.stripCol}>
             {d.pressure != null ? (

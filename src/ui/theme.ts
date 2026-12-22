@@ -1,9 +1,11 @@
+import { intensityLevel } from '@/domain/labels';
+
 export const lightColors = {
   bg: '#F5F6F8',
   card: '#FFFFFF',
   input: '#FFFFFF',
   text: '#1D2433',
-  muted: '#6B7385',
+  muted: '#5F6779',
   border: '#E1E4EA',
   primary: '#4B4FC4',
   onPrimary: '#FFFFFF',
@@ -26,8 +28,9 @@ export const darkColors: Palette = {
   text: '#E6E8EE',
   muted: '#9AA1B2',
   border: '#2E333E',
-  primary: '#7C80EC',
-  onPrimary: '#FFFFFF',
+  // Helle Flächen mit dunkler Schrift – Weiß wäre darauf zu schwach lesbar
+  primary: '#8E92F5',
+  onPrimary: '#111318',
   primarySoft: '#2A2D52',
   danger: '#E5675F',
   warning: '#E0A84A',
@@ -40,17 +43,14 @@ export const darkColors: Palette = {
 
 /** Farbe für eine Schmerzstärke 0–10. */
 export function painColor(intensity: number, c: Palette): string {
-  if (intensity <= 0) return c.pain[0];
-  if (intensity <= 3) return c.pain[1];
-  if (intensity <= 5) return c.pain[2];
-  if (intensity <= 7) return c.pain[3];
-  return c.pain[4];
+  return c.pain[intensityLevel(intensity)];
 }
 
-/** Schriftfarbe auf painColor(): Stufen 1–5 sind in beiden Ansichten hell hinterlegt. */
+/** Schriftfarbe auf painColor(): nur „sehr stark“ ist dunkel genug für weiße Schrift. */
 export function painTextColor(intensity: number, c: Palette): string {
-  if (intensity >= 6) return '#FFFFFF';
-  if (intensity >= 1) return lightColors.text;
+  const level = intensityLevel(intensity);
+  if (level === 4) return '#FFFFFF';
+  if (level >= 1) return lightColors.text;
   return c.text;
 }
 

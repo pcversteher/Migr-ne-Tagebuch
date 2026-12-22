@@ -3,52 +3,52 @@ import { intensityLabel } from '@/domain/labels';
 import { painColor, painTextColor, radius, type Palette } from './theme';
 import { useAppTheme, useStyles } from './ThemeProvider';
 
-/** Schmerzstärke 0–10 als Tastenreihe (gut mit einer Hand bedienbar, auch während einer Attacke). */
+const ROWS = [[0], [1, 2, 3, 4, 5], [6, 7, 8, 9, 10]];
+
+/** Schmerzstärke 0–10 mit großen Tasten (mit einer Hand bedienbar, auch während einer Attacke). */
 export function IntensityPicker({ value, onChange }: { value: number | null; onChange: (v: number) => void }) {
   const styles = useStyles(makeStyles);
   const { colors } = useAppTheme();
   return (
-    <View style={{ gap: 8 }}>
-      <View style={styles.row}>
-        {Array.from({ length: 11 }, (_, i) => {
-          const selected = value === i;
-          return (
-            <Pressable
-              key={i}
-              accessibilityRole="button"
-              accessibilityLabel={`Stärke ${i}, ${intensityLabel(i)}`}
-              accessibilityState={{ selected }}
-              onPress={() => onChange(i)}
-              style={[
-                styles.cell,
-                { backgroundColor: painColor(i, colors) },
-                selected && styles.selected,
-              ]}
-            >
-              <Text style={[styles.num, { color: painTextColor(i, colors) }]}>{i}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+    <View style={{ gap: 6 }}>
+      {ROWS.map((row) => (
+        <View key={row[0]} style={styles.row}>
+          {row.map((i) => {
+            const selected = value === i;
+            return (
+              <Pressable
+                key={i}
+                accessibilityRole="button"
+                accessibilityLabel={`Stärke ${i}, ${intensityLabel(i)}`}
+                accessibilityState={{ selected }}
+                onPress={() => onChange(i)}
+                style={[styles.cell, { backgroundColor: painColor(i, colors) }, selected && styles.selected]}
+              >
+                <Text style={[styles.num, { color: painTextColor(i, colors) }]}>{i === 0 ? '0 – schmerzfrei' : i}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ))}
       <Text style={styles.caption}>
-        {value == null ? '0 = schmerzfrei · 10 = stärkster vorstellbarer Schmerz' : `${value} – ${intensityLabel(value)}`}
+        {value == null ? '10 = stärkster vorstellbarer Schmerz' : `Gewählt: ${value} – ${intensityLabel(value)}`}
       </Text>
     </View>
   );
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
-  row: { flexDirection: 'row', gap: 4 },
+  row: { flexDirection: 'row', gap: 6 },
   cell: {
     flex: 1,
-    aspectRatio: 0.8,
+    minHeight: 48,
     borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
+    borderWidth: 3,
     borderColor: 'transparent',
   },
-  selected: { borderColor: colors.text, transform: [{ scale: 1.08 }] },
-  num: { fontSize: 16, fontWeight: '700' },
+  selected: { borderColor: colors.text },
+  num: { fontSize: 18, fontWeight: '700' },
   caption: { fontSize: 14, color: colors.muted, textAlign: 'center' },
 });

@@ -40,8 +40,11 @@ async function dumpTables(): Promise<TableRows> {
   return tables;
 }
 
-/** Erstellt eine verschlüsselte Sicherung aller Daten und öffnet den Teilen-Dialog. */
-export async function createAndShareBackup(password: string): Promise<{ rows: number }> {
+/**
+ * Erstellt eine verschlüsselte Sicherung aller Daten und öffnet den Teilen-Dialog. Ob die Datei wirklich
+ * gespeichert wurde, meldet das System nicht – danach nachfragen und erst dann markBackupDone() aufrufen.
+ */
+export async function createAndShareBackup(password: string): Promise<{ rows: number; exportedAt: string }> {
   const tables = await dumpTables();
   const payload: BackupPayload = { schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(), tables };
   const salt = getRandomBytes(16);
@@ -67,8 +70,7 @@ export async function createAndShareBackup(password: string): Promise<{ rows: nu
     UTI: 'public.json',
     dialogTitle: 'Datensicherung speichern',
   });
-  await markBackupDone(payload.exportedAt);
-  return { rows: countRows(tables) };
+  return { rows: countRows(tables), exportedAt: payload.exportedAt };
 }
 
 export interface PickedBackup {

@@ -1,18 +1,19 @@
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 import { router } from 'expo-router';
-import { deleteAllData } from '@/db/repo';
 import { seedDemoData } from '@/db/seed';
 import { shareCsv } from '@/export/share';
 import { useLoad } from '@/lib/useLoad';
-import { getHomeLocation, locateViaGps, saveHomeLocation, setDwdZone } from '@/services/location';
-import { DWD_ZONES, SPLIT_STATES } from '@/services/weather/dwdBiowetter';
+import { getHomeLocation, locateApprox, saveHomeLocation, setDwdZone } from '@/services/location';
+import { deleteEverything } from '@/services/deleteAll';
+import { DWD_ZONES, isSplitState } from '@/services/weather/dwdBiowetter';
 import { searchPlaces, type Place } from '@/services/weather/openMeteo';
 import { ensureDayWeather } from '@/services/weather/weatherSync';
 import { Body, Button, Card, Chip, Field, Muted, Notice, Screen, Section, SingleChips, Title, ToggleRow } from '@/ui/components';
 import { useAppTheme, type ThemeMode } from '@/ui/ThemeProvider';
 import { LockCard } from '@/ui/LockCard';
 import { RemindersCard } from '@/ui/RemindersCard';
+import { WeatherCredit } from '@/ui/WeatherCredit';
 import { WidgetCard } from '@/ui/WidgetCard';
 
 export default function SettingsScreen() {
@@ -20,6 +21,9 @@ export default function SettingsScreen() {
   const { mode, setMode, darkDuringAttack, setDarkDuringAttack } = useAppTheme();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Place[]>([]);
+  const [notFound, setNotFound] = useState<string | null>(null);
+  // Nach „Alle Daten löschen“ laden die Karten ihre Einstellungen neu
+  const [resetKey, setResetKey] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
 
   const wrap = async (key: string, fn: () => Promise<unknown>) => {
@@ -33,8 +37,21 @@ export default function SettingsScreen() {
     }
   };
 
+  const search = () => {
+    const q = query.trim();
+    if (!q) return;
+    setNotFound(null);
+    setResults([]);
+    wrap('search', async () => {
+      const found = await searchPlaces(q);
+      setResults(found);
+      if (found.length === 0) setNotFound(q);
+    });
+  };
+
   const afterLocationChange = async () => {
     setResults([]);
+    setNotFound(null);
     setQuery('');
     await reload();
     ensureDayWeather().catch(() => {});
@@ -53,23 +70,25 @@ export default function SettingsScreen() {
           <Muted>Noch kein Ort festgelegt.</Muted>
         )}
         <Button
-          title="Ungefähren Standort per GPS ermitteln"
+          title="Ungefähren Standort ermitteln"
           variant="secondary"
           loading={busy === 'gps'}
           onPress={() => wrap('gps', async () => {
-            await locateViaGps();
+            await locateApprox();
             await afterLocationChange();
           })}
         />
-        <Field label="Oder Ort suchen" value={query} onChangeText={setQuery} placeholder="z. B. Kiel oder 24103" returnKeyType="search"
-          onSubmitEditing={() => query.trim() && wrap('search', async () => setResults(await searchPlaces(query.trim())))} />
+        <Field label="Oder Ort suchen" value={query} onChangeText={setQuery} placeholder="z. B. Kiel oder 24103" returnKeyType="search" onSubmitEditing={search} />
         <Button
           title="Suchen"
           variant="ghost"
           disabled={!query.trim()}
           loading={busy === 'search'}
-          onPress={() => wrap('search', async () => setResults(await searchPlaces(query.trim())))}
+          onPress={search}
         />
+        {notFound ? (
+          <Muted>Kein Ort zu „{notFound}“ gefunden. Prüfe die Schreibweise oder versuche die Postleitzahl bzw. den nächstgrößeren Ort.</Muted>
+        ) : null}
         {results.map((p) => (
           <Button
             key={`${p.lat},${p.lon}`}
@@ -82,6 +101,7 @@ export default function SettingsScreen() {
           />
         ))}
         <Muted>Gespeichert wird nur ein auf ca. 1 km gerundeter Ort. Er wird ausschließlich für den Wetterabruf an Open-Meteo gesendet.</Muted>
+        <WeatherCredit />
       </Card>
 
       {loc ? (
@@ -89,7 +109,7 @@ export default function SettingsScreen() {
           <Section
             title="DWD-Biowetter-Region"
             hint={
-              loc.admin1 && SPLIT_STATES.some((s) => loc.admin1?.includes(s))
+              isSplitState(loc.admin1)
                 ? `${loc.admin1} ist auf mehrere Regionen aufgeteilt – bitte prüfen.`
                 : 'Für die Migräneanfälligkeit laut Deutschem Wetterdienst.'
             }
@@ -138,7 +158,7 @@ export default function SettingsScreen() {
 
       <LockCard />
 
-      <RemindersCard />
+      <RemindersCard key={resetKey} />
 
       <Card>
         <Title>Medikamente</Title>
@@ -165,13 +185,15 @@ export default function SettingsScreen() {
           title="Alle Daten löschen"
           variant="danger"
           onPress={() =>
-            Alert.alert('Alle Daten löschen?', 'Alle Einträge, Medikamente, Tagebuch- und Wetterdaten werden endgültig gelöscht. Das kann nicht rückgängig gemacht werden.', [
+            Alert.alert('Alle Daten löschen?', 'Alle Einträge, Medikamente, Fragebögen, Tagebuch- und Wetterdaten sowie Ort und Erinnerungen werden endgültig gelöscht. Nur Ansicht und App-Sperre bleiben. Das kann nicht rückgängig gemacht werden.', [
               { text: 'Abbrechen', style: 'cancel' },
               {
                 text: 'Endgültig löschen',
                 style: 'destructive',
                 onPress: () => wrap('delete', async () => {
-                  await deleteAllData();
+                  await deleteEverything();
+                  setResetKey((k) => k + 1);
+                  await reload();
                   Alert.alert('Gelöscht', 'Alle Daten wurden entfernt.');
                 }),
               },

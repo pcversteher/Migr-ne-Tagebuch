@@ -1,4 +1,4 @@
-import { closeSupersededEpisodes, createEpisode, getEpisode, getOpenEpisode, getWeather, listPendingWeather, saveEntry, setSetting } from '../repo';
+import { alignEpisode, closeSupersededEpisodes, createEpisode, deleteAllData, deleteEntry, getEpisode, getOpenEpisode, getSetting, getWeather, listPendingWeather, saveEntry, setSetting } from '../repo';
 import { requestWeather, syncPendingWeather } from '@/services/weather/weatherSync';
 import { entry } from '@/stats/__tests__/fixtures';
 
@@ -89,4 +89,40 @@ it('gibt nach fünf Ablehnungen auf, ohne andere Abrufe zu blockieren', async ()
   for (let i = 0; i < 4; i++) await syncPendingWeather();
   expect((await getWeather('entry', '200'))?.status).toBe('failed');
   expect(await listPendingWeather()).toHaveLength(0);
+});
+
+it('zieht Beginn und Ende nach, wenn Einträge verschoben oder gelöscht werden', async () => {
+  const ep = await createEpisode(iso(10, 8), 'migraine', iso(10, 18));
+  const add = (h: number) => saveEntry({ ...entry({ id: ep } as never, { recordedAt: iso(10, h) }), episodeId: ep });
+  const times = async () => {
+    const e = await getEpisode(ep);
+    return [e?.startAt, e?.endAt];
+  };
+  const first = await add(8);
+  await add(12);
+  const last = await add(18);
+
+  await saveEntry({ ...entry({ id: ep } as never, { recordedAt: iso(10, 10) }), episodeId: ep }, first);
+  await alignEpisode(ep, iso(10, 8), iso(10, 10));
+  expect(await times()).toEqual([iso(10, 10), iso(10, 18)]);
+
+  await saveEntry({ ...entry({ id: ep } as never, { recordedAt: iso(10, 16) }), episodeId: ep }, last);
+  await alignEpisode(ep, iso(10, 18), iso(10, 16));
+  expect(await times()).toEqual([iso(10, 10), iso(10, 16)]);
+
+  await deleteEntry(first);
+  await alignEpisode(ep, iso(10, 10), null);
+  expect(await times()).toEqual([iso(10, 12), iso(10, 16)]);
+});
+
+it('löscht auch Ort und Erinnerungen, behält aber Ansicht und App-Sperre', async () => {
+  await setSetting('reminders', { diaryEnabled: true });
+  await setSetting('appearance', { mode: 'dark' });
+  await setSetting('appLock', { enabled: true });
+  await deleteAllData();
+  expect(await getOpenEpisode()).toBeNull();
+  expect(await getSetting('location', null)).toBeNull();
+  expect(await getSetting('reminders', null)).toBeNull();
+  expect(await getSetting('appearance', null)).toEqual({ mode: 'dark' });
+  expect(await getSetting('appLock', null)).toEqual({ enabled: true });
 });

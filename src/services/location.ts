@@ -36,8 +36,8 @@ export async function setDwdZone(zone: string | null) {
   if (cur) await setSetting(KEY, { ...cur, dwdZone: zone });
 }
 
-/** Ermittelt den ungefähren Standort per GPS und speichert ihn. */
-export async function locateViaGps(): Promise<HomeLocation> {
+/** Ermittelt den ungefähren Standort des Handys (ohne Berechtigung für den genauen) und speichert ihn. */
+export async function locateApprox(): Promise<HomeLocation> {
   const perm = await Location.requestForegroundPermissionsAsync();
   if (perm.status !== 'granted') throw new Error('Standortberechtigung wurde nicht erteilt.');
   const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low });
